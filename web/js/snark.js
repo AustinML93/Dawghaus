@@ -71,10 +71,10 @@ const SNARK = (() => {
   function oregonLine(days) {
     if (days < 0) return "We literally just beat them. Frame this moment.";
     if (days < 30) return "Still basking. The tears in Eugene haven't dried.";
-    if (days < 200) return "It's been a minute. Nov 28 in Eugene fixes everything.";
-    if (days < 400) return "Over a year. The disrespect is being noted. Revenge is dated: Nov 28.";
-    if (days < 800) return "This has gone on long enough. Autzen, Nov 28. Bring a coat and a vendetta.";
-    return "An unacceptable amount of time. We riot Nov 28.";
+    if (days < 200) return "Still the most recent thing that happened. Eugene has had all winter to think about it.";
+    if (days < 400) return "It's been a minute. We're due for another one.";
+    if (days < 800) return "This has gone on long enough. Bring a coat and a vendetta.";
+    return "An unacceptable amount of time. We riot.";
   }
 
   // Opponent-specific burns for schedule cards.

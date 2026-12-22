@@ -1,6 +1,8 @@
 """Stdlib unit tests for the updater. Run: python3 -m unittest updater/test_update.py"""
 import os, tempfile, unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
+import update
 from update import current_rank, fetch_live_summary, Notifier
 
 
@@ -44,6 +46,51 @@ class LiveSummaryTest(unittest.TestCase):
     def test_fetch_error_returns_none(self):
         def boom(url): raise OSError("403")
         self.assertIsNone(fetch_live_summary("x", 264, fetch=boom))
+
+
+def espn_event(eid, date, us, them, done=True, **comp):
+    """us/them = (team id, location, score)."""
+    def side(t, ha):
+        return {"homeAway": ha, "team": {"id": t[0], "location": t[1], "abbreviation": t[1][:3].upper()},
+                "score": {"value": t[2]} if t[2] is not None else None}
+    return {"id": eid, "date": date, "competitions": [{
+        "timeValid": True, "competitors": [side(us, "home"), side(them, "away")],
+        "status": {"type": {"completed": done, "state": "post" if done else "pre"}}, **comp}]}
+
+
+class OregonTest(unittest.TestCase):
+    REG = {"events": [espn_event("1", "2026-11-29T00:30Z", ("2483", "Oregon", 27), ("264", "Washington", 33))]}
+    POST = {"events": [espn_event("2", "2026-12-30T02:00Z", ("2483", "Oregon", None), ("248", "Houston", None), done=False)]}
+
+    def test_bowl_season_keeps_regular_season_losses(self):
+        with mock.patch.object(update, "fetch_json", lambda u: self.POST if "seasontype=3" in u else self.REG):
+            o = update.fetch_oregon()
+        self.assertEqual(o["record"], {"w": 0, "l": 1})
+        self.assertEqual(o["last_loss"]["opponent"], "Washington")
+        self.assertEqual(o["next"]["opponent"], "Houston")
+
+    def test_postseason_miss_is_not_fatal(self):
+        def fetch(u):
+            if "seasontype=3" in u: raise TimeoutError("slow")
+            return self.REG
+        with mock.patch.object(update, "fetch_json", fetch):
+            self.assertEqual(update.fetch_oregon()["record"]["l"], 1)
+
+
+class BowlTest(unittest.TestCase):
+    def test_parse_event_reads_bowl_and_venue(self):
+        e = update.parse_event(espn_event("9", "2026-12-23T01:30Z", ("264", "Washington", None), ("9", "Arizona State", None),
+            done=False, neutralSite=True, notes=[{"headline": "Independence Bowl"}],
+            venue={"address": {"city": "Shreveport", "state": "LA", "zipCode": "71109"}}))
+        self.assertEqual((e["bowl"], e["city"], e["zip"]), ("Independence Bowl", "Shreveport, LA", "71109"))
+
+    def test_neutral_site_is_never_seattle(self):
+        geo = {"results": [{"country_code": "MX", "latitude": 1, "longitude": 2},
+                           {"country_code": "US", "latitude": 32.5, "longitude": -93.8}]}
+        with mock.patch.object(update, "fetch_json", lambda u: geo):
+            self.assertEqual(update.locate({"home": True, "neutral": True, "zip": "71109"}), (32.5, -93.8))
+        self.assertIsNone(update.locate({"home": True, "neutral": True}))
+        self.assertEqual(update.locate({"home": True}), (update.HOME_LAT, update.HOME_LON))
 
 
 class NotifierTest(unittest.TestCase):

@@ -145,6 +145,14 @@ function freshResult() {
   const age = now() - parse(g.kickoff);
   return age < 72 * 3600000 ? g : null;
 }
+// ESPN labels one side "home" even at a neutral site, so check neutral first.
+function vsAt(g) { return g.home || g.neutral ? "vs" : "@"; }
+function venueOf(g) { return g.neutral ? (g.city || "") : g.home ? "Husky Stadium" : ""; }
+// Last win over Oregon: this season's result if we have one, else the seeded date.
+function lastOregonWin() {
+  const w = playedGames().filter(g => g.rivalry === "oregon" && g.result && g.result[0] === "W").pop();
+  return w ? parseLocalDate(w.date) : parseLocalDate(DATA.oregon_last_win);
+}
 function isDuckWeek(hg) {
   return !!hg && hg.rivalry === "oregon" && daysUntil(parse(hg.kickoff)) <= 7;
 }
@@ -179,7 +187,7 @@ function tick() {
       : hg.timeConfirmed ? clockUntil(k) : `${fmtDay(k)} · kickoff TBD`;
     const tbd = hg.timeConfirmed ? "" : " (time TBD)";
     const tv = hg.tv ? ` · ${hg.tv}` : "";
-    $("huskySub").textContent = `${hg.home ? "vs" : "@"} ${hg.opponent}${tbd}${live ? " 🔴" : (hg.timeConfirmed ? " · " + fmtTime(k) : "")}${tv}`;
+    $("huskySub").textContent = `${vsAt(hg)} ${hg.opponent}${tbd}${live ? " 🔴" : (hg.timeConfirmed ? " · " + fmtTime(k) : "")}${tv}`;
     $("huskyCard").classList.toggle("is-live", live);
     const duckWeek = isDuckWeek(hg);
     document.body.classList.toggle("oregon-week", duckWeek);
@@ -198,10 +206,20 @@ function tick() {
       : (fresh && D && d > 1) ? (fresh.result[0] === "W" ? D.gloat(fresh) : D.cope(fresh))
       : SNARK.headline(d);
   } else {
-    $("huskyDays").textContent = "✓";
+    // Season over. The last result (the bowl) holds the hero for 72h, then it's just done.
+    const fresh = freshResult();
+    const D = ducks();
+    const won = fresh && fresh.result[0] === "W";
+    $("huskyTitle").textContent = fresh ? (won ? "🏆 DAWGS WIN" : "🐺 Dawgs fall") : "🐺 That's a season";
+    $("huskyDays").textContent = fresh ? fresh.result.slice(2).replace("-", "–") : "✓";
+    $("huskyUnit").textContent = fresh ? "final" : "";
     $("huskyClock").textContent = "Season complete";
-    $("huskySub").textContent = "See you next year. Stay mad, Oregon.";
-    $("snarkLine").textContent = SNARK.flavor();
+    $("huskySub").textContent = fresh ? `${vsAt(fresh)} ${fresh.opponent}${fresh.bowl ? " · " + fresh.bowl : ""}`
+      : "See you next year. Stay mad, Oregon.";
+    $("snarkLine").textContent = fresh && D ? (won ? D.gloat(fresh) : D.cope(fresh)) : SNARK.flavor();
+    // A page left open through the final whistle still carries the live-game styling.
+    $("huskyCard").classList.remove("is-live");
+    document.body.classList.remove("oregon-week", "gameday");
   }
 
   renderFreshness(!!hg && (isLive(hg) || daysUntil(parse(hg.kickoff)) === 0));
@@ -355,9 +373,9 @@ function renderHype() {
 }
 
 function renderOregon() {
-  const last = parse(DATA.oregon_last_win);
+  const last = lastOregonWin();
   if (!last) { $("oregonDays").textContent = "—"; return; }
-  const days = Math.floor((now() - last) / MS_DAY);
+  const days = -daysUntil(last);
   $("oregonDays").textContent = days.toLocaleString();
   $("oregonSub").textContent = SNARK.oregonLine(days);
 }
@@ -424,7 +442,8 @@ function renderSchedule() {
     const metaBits = [
       rival ? SNARK.opponentBurn(g.opponent) : "",
       time,
-      g.neutral ? "neutral site" : "",
+      g.bowl || "",
+      g.neutral ? (g.city || "neutral site") : "",
       g.tv || "",
     ].filter(Boolean).join(" · ");
 
@@ -434,7 +453,7 @@ function renderSchedule() {
         <span class="dy">${dt.getDate()}</span>
       </div>
       <div class="sched-main">
-        <div class="opp"><span class="ha ${g.home ? "home":"away"}">${g.home ? "vs" : "@"}</span> ${badge}${g.opponent}</div>
+        <div class="opp"><span class="ha ${g.home ? "home":"away"}">${vsAt(g)}</span> ${badge}${g.opponent}</div>
         <div class="meta">${metaBits}</div>
         ${wx ? `<div class="sched-weather">${wx}</div>` : ""}
       </div>
@@ -559,7 +578,7 @@ const WATCH = (() => {
     }
     paint();
     clearTimeout(timer); timer = setTimeout(refresh, 120000);
-    $("watchGame").textContent = hg ? `${hg.home ? "vs" : "@"} ${hg.opponent}${hg.timeConfirmed ? " · " + fmtTime(parse(hg.kickoff)) : ""}` : "";
+    $("watchGame").textContent = hg ? `${vsAt(hg)} ${hg.opponent}${hg.timeConfirmed ? " · " + fmtTime(parse(hg.kickoff)) : ""}` : "";
   }
   async function vote(spot) {
     if (!game) return;
@@ -597,22 +616,22 @@ async function shareCard() {
     if (sc) {
       // In-game: share the score, not the countdown (bit us live 2026-09-19).
       const up = hg.live.us > hg.live.them, tied = hg.live.us === hg.live.them;
-      st = { mode: "live", us: hg.live.us, them: hg.live.them, clock: sc.clock, opponent: hg.opponent, home: hg.home,
+      st = { mode: "live", us: hg.live.us, them: hg.live.them, clock: sc.clock, opponent: hg.opponent, vs: vsAt(hg), venue: venueOf(hg),
              line: up ? "THE DAWGS ARE WINNING RIGHT NOW. Why are you reading this?"
                  : tied ? "Deadlocked. Somebody bark louder."
                  : "It's fine. We're fine. Everything is fine. (Trailing. Keep barking.)",
              text: `LIVE: UW ${hg.live.us}–${hg.live.them} ${hg.abbr || hg.opponent}${sc.clock ? " · " + sc.clock : ""} 🐺🔴` };
     } else if (fresh) {
       const won = fresh.result[0] === "W";
-      st = { mode: "result", won, score: fresh.result.slice(2), opponent: fresh.opponent, home: fresh.home,
-             line: D ? (won ? D.gloat(fresh) : D.cope(fresh)) : "", text: `${won ? "DAWGS WIN" : "Dawgs lost"} ${fresh.result.slice(2)} ${fresh.home ? "vs" : "@"} ${fresh.opponent} 🐺` };
+      st = { mode: "result", won, score: fresh.result.slice(2), opponent: fresh.opponent, venue: venueOf(fresh),
+             line: D ? (won ? D.gloat(fresh) : D.cope(fresh)) : "", text: `${won ? "DAWGS WIN" : "Dawgs lost"} ${fresh.result.slice(2)} ${vsAt(fresh)} ${fresh.opponent} 🐺` };
     } else if (hg) {
       const d = daysUntil(parse(hg.kickoff));
-      st = { mode: "countdown", days: Math.max(0, d), opponent: hg.opponent, home: hg.home,
+      st = { mode: "countdown", days: Math.max(0, d), opponent: hg.opponent, vs: vsAt(hg),
              when: hg.timeConfirmed ? fmtTime(parse(hg.kickoff)) + (hg.tv ? " · " + hg.tv : "") : "time TBD",
              line: (WATCH.leader() ? `📍 Crew's watching at ${WATCH.leader()}. ` : "") + (isDuckWeek(hg) && D ? D.oregonWeek(d) : SNARK.headline(d)), text: `${d} days until Husky football 🐺` };
     } else {
-      st = { mode: "countdown", days: 0, opponent: "next season", home: true, line: SNARK.flavor(), text: "Husky football 🐺" };
+      st = { mode: "countdown", days: 0, opponent: "next season", vs: "vs", line: SNARK.flavor(), text: "Husky football 🐺" };
     }
     st.rank = DATA.rank; st.record = rec.played ? `${rec.w}-${rec.l}` : null; st.duckLine = duck; st.url = location.host;
     const out = await SHARECARD.share(st);
@@ -631,13 +650,13 @@ function wireButtons() {
     const fresh = freshResult();
     const D = ducks();
     const text = fresh && D
-      ? `${fresh.result[0] === "W" ? "DAWGS WIN" : "Dawgs lost"} ${fresh.result.slice(2)} ${fresh.home ? "vs" : "@"} ${fresh.opponent}. ${fresh.result[0] === "W" ? D.gloat(fresh) : D.cope(fresh)} 🐺`
+      ? `${fresh.result[0] === "W" ? "DAWGS WIN" : "Dawgs lost"} ${fresh.result.slice(2)} ${vsAt(fresh)} ${fresh.opponent}. ${fresh.result[0] === "W" ? D.gloat(fresh) : D.cope(fresh)} 🐺`
       : hg && isLive(hg)
       ? (liveScore(hg)
           ? `LIVE: UW ${hg.live.us}–${hg.live.them} ${hg.abbr || hg.opponent}${liveScore(hg).clock ? " · " + liveScore(hg).clock : ""} 🐺🔴 Get in here:`
-          : `Dawgs are LIVE right now ${hg.home ? "vs" : "@"} ${hg.opponent} 🐺🔴 Get in here:`)
+          : `Dawgs are LIVE right now ${vsAt(hg)} ${hg.opponent} 🐺🔴 Get in here:`)
       : d != null && rec.played
-      ? `Huskies are ${rec.w}-${rec.l}. ${d} days until we ${hg.home ? "host" : "visit"} ${hg.opponent} 🐺 (still the last Pac-12 champs):`
+      ? `Huskies are ${rec.w}-${rec.l}. ${d} days until we ${hg.neutral ? "play" : hg.home ? "host" : "visit"} ${hg.opponent} 🐺 (still the last Pac-12 champs):`
       : d != null
       ? `${d} days until Husky football 🐺 (and we're STILL the last Pac-12 champs). Get hyped:`
       : `Husky football season is here 🐺💜 Bow down:`;

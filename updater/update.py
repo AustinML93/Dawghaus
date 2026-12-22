@@ -12,7 +12,7 @@ User-Agents ("DawgHaus/1.0", and even a spoofed Chrome UA) but happily serves th
 stock Python-urllib / curl UAs. So: send NO custom User-Agent. The bare endpoint
 defaults to the current season, so no `?season=` needed either.
 """
-import json, os, sys, time, urllib.request, urllib.error
+import json, os, sys, time, urllib.parse, urllib.request, urllib.error
 from datetime import datetime, timezone, date, timedelta
 from zoneinfo import ZoneInfo
 
@@ -28,9 +28,11 @@ ESPN = ("https://site.api.espn.com/apis/site/v2/sports/football/"
         f"college-football/teams/{TEAM_ID}/schedule")
 ESPN_OREGON = ("https://site.api.espn.com/apis/site/v2/sports/football/"
                f"college-football/teams/{OREGON_TEAM_ID}/schedule")
+GEOCODE = "https://geocoding-api.open-meteo.com/v1/search?count=10&name="
 PT = ZoneInfo("America/Los_Angeles")
 ET = ZoneInfo("America/New_York")  # ESPN encodes "time TBD" as midnight Eastern
-# Home games are in Seattle (Husky Stadium). We only fetch weather for home games.
+# Home games are in Seattle (Husky Stadium). Weather covers those plus neutral-site
+# games (bowls), which are located by the venue's zip code.
 HOME_LAT, HOME_LON = 47.6503, -122.3018
 
 WX = {0:"clear",1:"mostly clear",2:"partly cloudy",3:"overcast",45:"foggy",48:"foggy",
@@ -154,6 +156,7 @@ def parse_event(ev, team_id=TEAM_ID):
         day = utc.astimezone(ET).date().isoformat()
         kickoff = None
     tt = them.get("team", {})
+    addr = (comp.get("venue") or {}).get("address") or {}
     out = {
         # ESPN displayName includes the mascot ("Washington State Cougars"); the seed
         # uses the school ("Washington State"). Keep all handles for matching.
@@ -164,6 +167,9 @@ def parse_event(ev, team_id=TEAM_ID):
         "abbr": tt.get("abbreviation"),
         "home": (us.get("homeAway") == "home") if us else None,
         "neutral": bool(comp.get("neutralSite", False)),
+        "bowl": next((n["headline"] for n in (comp.get("notes") or []) if n.get("headline")), None),
+        "city": ", ".join(x for x in (addr.get("city"), addr.get("state")) if x) or None,
+        "zip": addr.get("zipCode"),
         "rank": get_rank(us),
         "espnId": ev.get("id"),
         "date": day,
@@ -256,6 +262,9 @@ def merge_schedule():
         setf(g, "tv", ev["tv"])
         setf(g, "result", ev["result"])
         setf(g, "status", ev["status"])
+        if g.get("postseason"):
+            for k in ("bowl", "city", "zip"):
+                setf(g, k, ev[k])
         if ev["timeConfirmed"]:
             setf(g, "date", ev["date"])
             setf(g, "kickoff", ev["kickoff"])
@@ -292,6 +301,9 @@ def merge_schedule():
             "status": ev["status"],
             "espnId": ev["espnId"],
             "postseason": True,
+            "bowl": ev["bowl"],
+            "city": ev["city"],
+            "zip": ev["zip"],
         })
         known_ids.add(ev["espnId"])
         changed = True
@@ -326,27 +338,44 @@ def game_is_hot(sched, now=None):
     return False
 
 
+def locate(g):
+    """(lat, lon) for a game's stadium, or None if we can't tell. ESPN calls one
+    side "home" even at a neutral site, so never assume Seattle for those."""
+    if not g.get("neutral"):
+        return (HOME_LAT, HOME_LON)
+    if not g.get("zip"):
+        return None
+    hits = fetch_json(GEOCODE + urllib.parse.quote(str(g["zip"]))).get("results") or []
+    hit = next((h for h in hits if h.get("country_code") == "US"), None)
+    return (hit["latitude"], hit["longitude"]) if hit else None
+
+
 def fetch_weather(sched):
-    """Gameday forecast for home games within the next 7 days."""
+    """Gameday forecast for home and neutral-site games within the next 7 days."""
     today = datetime.now(PT).date()
     out = {"games": {}, "updated": datetime.now(timezone.utc).isoformat()}
     targets = []
     for g in sched["games"]:
-        if g.get("bye") or not g.get("home"):
+        if g.get("bye") or not (g.get("home") or g.get("neutral")):
             continue
         try:
             gd = date.fromisoformat(g["date"])
         except (ValueError, KeyError):
             continue
         if today <= gd <= today + timedelta(days=7):
-            targets.append((g["id"], gd))
-    for gid, gd in targets:
-        url = ("https://api.open-meteo.com/v1/forecast"
-               f"?latitude={HOME_LAT}&longitude={HOME_LON}"
-               "&daily=temperature_2m_max,temperature_2m_min,weathercode"
-               "&temperature_unit=fahrenheit&timezone=America/Los_Angeles"
-               f"&start_date={gd}&end_date={gd}")
+            targets.append((g, gd))
+    for g, gd in targets:
+        gid = g["id"]
         try:
+            loc = locate(g)
+            if not loc:
+                log("no location for", gid, "- skipping weather")
+                continue
+            url = ("https://api.open-meteo.com/v1/forecast"
+                   f"?latitude={loc[0]}&longitude={loc[1]}"
+                   "&daily=temperature_2m_max,temperature_2m_min,weathercode"
+                   "&temperature_unit=fahrenheit&timezone=auto"
+                   f"&start_date={gd}&end_date={gd}")
             w = fetch_json(url)["daily"]
             out["games"][gid] = {
                 "tempHi": round(w["temperature_2m_max"][0]),
@@ -361,13 +390,20 @@ def fetch_weather(sched):
 def fetch_oregon():
     """Oregon's season, record, AP rank, and every loss — for maximum shade.
     Non-fatal on failure: caller keeps the last good oregon.json."""
+    # The bare endpoint serves only the CURRENT season type: once bowls are set it
+    # drops the regular season and Oregon turns "0-0, undefeated" (Dec 2026). Ask
+    # for both halves explicitly.
     try:
-        data = fetch_json(ESPN_OREGON)
+        raw = fetch_json(ESPN_OREGON + "?seasontype=2").get("events") or []
     except (urllib.error.URLError, TimeoutError, ValueError) as e:
         log("Oregon ESPN fetch failed (keeping last good data):", e)
         return None
+    try:
+        raw = raw + (fetch_json(ESPN_OREGON + "?seasontype=3").get("events") or [])
+    except (urllib.error.URLError, TimeoutError, ValueError) as e:
+        log("Oregon postseason fetch failed (regular season only):", e)
 
-    events = [parse_event(ev, team_id=OREGON_TEAM_ID) for ev in (data.get("events") or [])]
+    events = [parse_event(ev, team_id=OREGON_TEAM_ID) for ev in raw]
     events = [e for e in events if e]
     events.sort(key=lambda e: (e["date"], e["kickoff"] or ""))
     log(f"ESPN returned {len(events)} Oregon events")

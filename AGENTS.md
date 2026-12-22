@@ -38,11 +38,15 @@ No build step. Vanilla HTML/CSS/JS PWA + two stock-image Docker containers.
 - GitHub: **https://github.com/AustinML93/Dawghaus** (public). `gh` is authed as AustinML93; commits authored as Mike Larsen. End commit messages with `Co-Authored-By: <the model that did the work> <noreply@anthropic.com> (the harness supplies the exact trailer)`.
 - OMV: `ssh omv` (deploy@192.168.1.200 with the homelab key; a bare `ssh deploy@192.168.1.200` is refused), cloned at `/srv/dev-disk-by-uuid-5c291e74-2a76-4eb0-924b-7bf8f9eca72c/compose/dawghaus`.
 - Ship: commit + push, then on the box `./deploy.sh` (stash → pull → pull images → **up -d --force-recreate**).
+- **⚠️ Do NOT run `deploy.sh` during the postseason (until it is fixed).** Its stash takes the live `data/` with it:
+  siren counts and watch votes are lost on every deploy, and once ESPN's bare schedule endpoint goes postseason-only
+  the regular-season results can't refill. Instead: back up `data/`, `git pull --ff-only`, `docker compose restart updater`
+  (web files are served straight from the checkout). Never commit a change to `data/schedule.json` in that window.
 - **Port 1889** (UW's first-ever game). Cloudflare tunnel (dashboard-managed) routes `dawghaus.austinmlapps.com` → `http://localhost:1889`. Mike owns tunnel/DNS changes.
 
 ## ⚠️ Caching — read before debugging "my change isn't live"
 These each cost real time once. In order of how often they bite:
-1. **Cloudflare 4h edge cache** (proxied; default Browser Cache TTL = `max-age=14400` overrides origin headers). On any change to a shell asset, **bump the `?v=N` query** in BOTH `web/index.html` and the `sw.js` SHELL list (currently `?v=14`). `index.html` is `DYNAMIC` (not edge-cached) so new refs are seen immediately. nginx also sends `Cache-Control: no-cache` on js/css/mp3/html/sw/manifest so CF revalidates.
+1. **Cloudflare 4h edge cache** (proxied; default Browser Cache TTL = `max-age=14400` overrides origin headers). On any change to a shell asset, **bump the `?v=N` query** in BOTH `web/index.html` and the `sw.js` SHELL list (currently `?v=15`). `index.html` is `DYNAMIC` (not edge-cached) so new refs are seen immediately. nginx also sends `Cache-Control: no-cache` on js/css/mp3/html/sw/manifest so CF revalidates.
 2. **Service worker:** bump `CACHE = "dawghaus-vN"` in `web/sw.js` on every shell change. Since v13 the page reloads itself when the new worker takes over, so one reopen should do; before that, Android PWAs needed a **Force stop** (long-press icon → ⓘ) to drop the old worker.
 3. **`nginx.conf` is a single-file bind mount:** `git pull` swaps the inode, so a plain reload serves OLD config — `deploy.sh` uses `--force-recreate` to fix. Verify: `docker exec dawghaus-web grep -n 'location ~' /etc/nginx/conf.d/default.conf`.
 4. **LAN DNS via AdGuard Home** (`192.168.1.200`): after CF DNS changes it can hold a stale/negative cache for the whole LAN. `docker restart adguardhome` clears it (brief blip). Cellular bypasses it.
@@ -56,7 +60,10 @@ These each cost real time once. In order of how often they bite:
   Trust the ET date, not the time. Confirmed kickoffs are converted to Pacific and `date`
   is rewritten from them (games get moved: Apple Cup 2026 shifted to Sunday; Iowa/Purdue
   are Friday nights).
-- Sanity check: `docker logs dawghaus-updater` should show `ESPN returned 12 events`, and the
+- **The bare schedule endpoint serves only the current season type.** Once bowls are set it returns just the bowl
+  (this turned Oregon "0-0, undefeated" in Dec 2026). Use `?seasontype=2` / `=3` to get each half.
+- ESPN marks one team "home" at neutral sites too; check `neutral` before assuming Seattle.
+- Sanity check: `docker logs dawghaus-updater` should show `ESPN returned 12 events` (1 in bowl season), and the
   footer's "last synced" should be recent. The UI shows a ⚠️ if `sync_error` is set or data is >24h old.
 - The updater polls every `UPDATE_INTERVAL` (30 min) and drops to `LIVE_INTERVAL` (2 min)
   from 1h before kickoff until final; the page re-fetches every 60s in that window.

@@ -49,7 +49,7 @@ const SHARECARD = (() => {
       ctx.fillStyle = "#fff"; ctx.font = `900 200px ${sys}`;
       ctx.fillText(`${s.us}–${s.them}`, W / 2, 500);
       ctx.fillStyle = GOLDB; ctx.font = `700 46px ${sys}`;
-      ctx.fillText(`${s.home ? "vs" : "@"} ${s.opponent}${s.clock ? " · " + s.clock : ""}${s.home ? " · Husky Stadium" : ""}`, W / 2, 630);
+      ctx.fillText(`${s.vs} ${s.opponent}${s.clock ? " · " + s.clock : ""}${s.venue ? " · " + s.venue : ""}`, W / 2, 630);
     } else if (s.mode === "result") {
       const won = s.won;
       ctx.fillStyle = won ? WIN : LOSS; ctx.font = `900 72px ${sys}`;
@@ -57,7 +57,7 @@ const SHARECARD = (() => {
       ctx.fillStyle = "#fff"; ctx.font = `900 200px ${sys}`;
       ctx.fillText(s.score, W / 2, 500);
       ctx.fillStyle = GOLDB; ctx.font = `700 46px ${sys}`;
-      ctx.fillText(`${won ? "over" : "to"} ${s.opponent}${s.home ? " · Husky Stadium" : ""}`, W / 2, 630);
+      ctx.fillText(`${won ? "over" : "to"} ${s.opponent}${s.venue ? " · " + s.venue : ""}`, W / 2, 630);
     } else {
       ctx.fillStyle = GOLDB; ctx.font = `700 52px ${sys}`;
       ctx.fillText(s.days === 0 ? "IT'S GAMEDAY" : "DAWGS ARE BACK IN", W / 2, 320);
@@ -66,7 +66,7 @@ const SHARECARD = (() => {
       ctx.fillStyle = GOLD; ctx.font = `700 44px ${sys}`;
       ctx.fillText(s.days === 1 ? "DAY" : (s.days === 0 ? "" : "DAYS"), W / 2, 650);
       ctx.fillStyle = GOLDB; ctx.font = `700 46px ${sys}`;
-      ctx.fillText(`${s.home ? "vs" : "@"} ${s.opponent}${s.when ? " · " + s.when : ""}`, W / 2, 710);
+      ctx.fillText(`${s.vs} ${s.opponent}${s.when ? " · " + s.when : ""}`, W / 2, 710);
     }
 
     // snark line: starts below the opponent line (710 + half a line) and grows downward,

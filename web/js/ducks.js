@@ -145,12 +145,30 @@ const DUCKS = (() => {
     "{score}. Cougs brought the passion. We brought the points. Both matter, one more.",
   ];
 
+  // Bowl game = season finale: no "next week" in either of these pools.
+  const GLOAT_BOWL = [
+    "BOWL CHAMPIONS. {score} over {opp}. Hang the banner next to the Pac-12 one. There's room.",
+    "{score} over {opp}. We beat Oregon AND won the bowl. The offseason is going to be insufferable. By us.",
+    "Last game of the year, last word of the year: {score}. {opp} can sit with that until August.",
+    "{score}. {opp} goes home, the trophy goes to Seattle, and I go be unbearable for eight months.",
+    "Season finished the right way: {score} over {opp}. Bow down, then hibernate. 🐺",
+  ];
+
+  const COPE_BOWL = [
+    "{score} to {opp}. Season over. We still beat Oregon in their own house. That's the one going on the wall.",
+    "Lost the bowl, {score}. Eight months to heal. Roughly eleven minutes until we bring up beating Oregon.",
+    "{opp} got us {score}. Fine. Ask Eugene how their November ended. We'll wait.",
+    "{score}. Not the ending we ordered. The Oregon win is non-refundable, though.",
+    "Dropped the finale to {opp}, {score}. Thanks for the ride, Dawgs. Same time next year, same bad decisions.",
+  ];
+
   function gloat(game) {
     game = game || {};
     const opp = game.opponent || "them";
     const score = scoreOf(game.result);
     let pool = GLOAT_GENERIC;
-    if (game.rivalry === "oregon") pool = GLOAT_OREGON;
+    if (game.postseason) pool = GLOAT_BOWL;
+    else if (game.rivalry === "oregon") pool = GLOAT_OREGON;
     else if (game.rivalry === "apple-cup") pool = GLOAT_APPLE_CUP;
     return fill(hold("gloat|" + opp + "|" + score, pool), opp, score);
   }
@@ -201,7 +219,8 @@ const DUCKS = (() => {
     const opp = game.opponent || "them";
     const score = scoreOf(game.result);
     let pool = COPE_GENERIC;
-    if (game.rivalry === "oregon") pool = COPE_OREGON;
+    if (game.postseason) pool = COPE_BOWL;
+    else if (game.rivalry === "oregon") pool = COPE_OREGON;
     else if (game.rivalry === "apple-cup") pool = COPE_APPLE_CUP;
     return fill(hold("cope|" + opp + "|" + score, pool), opp, score);
   }
@@ -274,6 +293,14 @@ const DUCKS = (() => {
     "{opp} beat Oregon. Nothing heals like other people's losses. Nothing.",
   ];
 
+  // The best possible case: the last team to beat them was us.
+  const DUCK_LOSS_TO_US = [
+    "Oregon's last loss: {score}. To US. In Eugene. I will be reading this card out loud at dinner.",
+    "Last team to beat Oregon? Washington. {score}. At Autzen. It was a very expensive quiet room.",
+    "{score}. That was US. We did that. In their house, in front of their uniforms. 🐺",
+    "Oregon lost to Washington {score} and I have never felt more strongly about Washington in my entire life.",
+  ];
+
   const DUCK_UNDEFEATED = [
     "Oregon hasn't lost yet. It's early. It is so, so early.",
     "Ducks still undefeated. Have you SEEN that schedule? A stiff breeze and three bye weeks.",
@@ -290,7 +317,10 @@ const DUCKS = (() => {
   function duckLoss(loss) {
     loss = loss || {};
     const opp = loss.opponent || "somebody";
-    return fill(hold("duckLoss|" + opp + "|" + loss.score, DUCK_LOSS), opp, scoreOf(loss.score));
+    const pool = opp === "Washington" ? DUCK_LOSS_TO_US : DUCK_LOSS;
+    // loss.score is from Oregon's side ("L 27-33"); flip it so our number leads.
+    const score = pool === DUCK_LOSS_TO_US ? scoreOf(loss.score).split(/[-–]/).reverse().join("-") : scoreOf(loss.score);
+    return fill(hold("duckLoss|" + opp + "|" + loss.score, pool), opp, score);
   }
   function duckUndefeated() {
     return hold("duckUndefeated", DUCK_UNDEFEATED);
