@@ -4,15 +4,17 @@
 ## Current handoff
 _Rewritten in place at every close-out; history lives in git._
 
-- **Last updated:** 2026-09-27 (day after the Minnesota loss, 24–27)
-- **Landed (all pushed + deployed to OMV, which is at `73b18d9`):**
-  - `73b18d9` — **post-game snark line held still.** After a loss the hero line reshuffled every second: `cope`/`gloat`/`duckLoss`/`duckUndefeated` in `web/js/ducks.js` called `rand()` on every call and `tick()` renders every second. They now pick once per page load per game (`hold()`); `trash()` still rerolls per tap. Shell `?v=14` / `dawghaus-v14`.
-  - `cc556ff` — `wud.watch=false` on `web` (api/updater already had it). WUD's update list on OMV is empty; no dawghaus containers tracked.
-  - `eb01b0d` — docs: deploy over `ssh omv`; bare `ssh deploy@192.168.1.200` is refused (publickey).
-  - `5ce969b` (from 09-19) — SW `controllerchange` self-reload is now deployed.
-- **Tests:** no updater changes; `cd updater && python3 -m unittest test_update` last ran 12 passing (09-19). The snark fix was checked in node (50 calls → 1 distinct line each; trash → 26 distinct).
-- **Verified live:** desktop Chrome self-reloaded v13 → v14 with no manual step and the snark line held for 12 s; **Mike confirmed on the Pixel** (v14, line holds). The self-reload is shipped.
-- **Next session — pick from:** "Who's actually coming?" (In/Maybe/Couch + meetup time on the watch card; see BACKLOG.md). Score predictions are **held** (Mike, 2026-09-12). Cope button / crew quotes wait on Mike's lines.
+- **Last updated:** 2026-12-23 (day after the Independence Bowl win, 41–23 over Arizona State; season over at 9–4)
+- **Landed (pushed + deployed; OMV runs the code at `786387d`):**
+  - `0ac349f` — bowl-day fixes: "days since we beat Oregon" now comes from results, Oregon's real record (both season halves), neutral-site weather and share cards, and the final result holds the hero for 72h with bowl gloat/cope lines. Shell `?v=15`.
+  - `786387d` — **live data is out of git.** `deploy.sh` used to stash `data/` on every run, which wiped siren counts and votes. Schedule seed moved to `seed/`; an empty `data/` rebuilds all results from ESPN (not sirens or votes).
+- **Tests:** `cd updater && python3 -m unittest test_update` — 21 passing (12-23).
+- **Verified live (12-23):** new `deploy.sh` ran on OMV; public site shows 9–4, 13 results, Oregon 8–4, siren total 65 (19 lost pulls restored from stashes). v15 checked in desktop Chrome only, **not confirmed on the Pixel**. No normal deploy with new commits has run on OMV yet (rehearsed on clones).
+- **Ops facts:** containers write `data/*.json` as root, so `deploy` can replace those files (it owns the directory) but not overwrite them in place. Leftover backups and stashes: see BACKLOG "Cleanup".
+- **Next session — pick from:**
+  1. **2027 hype mode** (Mike: next week or in the new year). Steps and one real trap are in BACKLOG "Next up" #1.
+  2. "Who's actually coming?" for the 2027 season.
+  - Held: score predictions (Mike, 2026-09-12). Waiting on Mike's lines: cope button, crew quotes.
 
 A snarky, Husky-themed PWA: countdowns to the first college football game and the first
 UW Husky game, the full 2026 schedule (live-updating), a hype meter, gameday weather, a
@@ -32,7 +34,7 @@ No build step. Vanilla HTML/CSS/JS PWA + two stock-image Docker containers.
 - `seed/schedule.json` — hand-written season schedule, in git. The updater copies it to `data/` when there is no live file,
   or when its `season` is newer (the old one is kept as `data/schedule-<season>.json`). Editing the seed mid-season does NOT change the live file.
 - `data/` — live state (schedule, oregon, weather, siren, watch, notify). **Not in git; it exists only on OMV.**
-- `updater/update.py` — stdlib-only; pulls ESPN (team **264**) for kickoff/TV/scores and Open-Meteo for home-game weather. No API keys. Runs on a loop (`UPDATE_INTERVAL`, default 1800 s; see ESPN gotchas for the live-game interval).
+- `updater/update.py` — stdlib-only; pulls ESPN (team **264**) for kickoff/TV/scores and Open-Meteo for home and neutral-site weather. No API keys. Runs on a loop (`UPDATE_INTERVAL`, default 1800 s; see ESPN gotchas for the live-game interval).
 - `api/server.py` — stdlib HTTP server, the ONLY stateful piece: shared siren tap counter at `/api/siren` (GET/POST, `data/siren.json`) and where-we-watching votes at `/api/watch` (GET `?game=`, POST `{game,voter,spot}`, `data/watch.json`, one vote per voter id per game). Light per-IP rate limit. Spot names are user text: render with textContent only. nginx proxies `/api/` → `api:8080` (lazy Docker-DNS resolve so nginx boots even if api is slow).
 - `docker-compose.yml` (web=nginx, api=python, updater=python), `nginx.conf`, `deploy.sh`, `BACKLOG.md`.
 

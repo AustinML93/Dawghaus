@@ -6,16 +6,30 @@ Product direction (agreed 2026-09-04): a **gameday toy for the Huskies group cha
 features that live in the during-game or post-game moment. No logins, minimal state.
 
 ## Next up (ordered by leverage)
-1. **"Who's actually coming?"** — extend the Where We Watching card with In / Maybe / Couch
+1. **2027 hype mode** — back to the preseason look: two countdowns and the long hype ramp.
+   - ⚠️ **Trap, fix first:** the updater matches games by opponent and never checks the year. Until ESPN's
+     default season rolls to 2027, a 2027 seed would be filled with 2026 scores (WSU "W 24-10", the bowl too).
+     Make it ignore events from another season, with a failing test first.
+   - Write the 2027 `seed/schedule.json` and set `season: 2027`; the updater archives 2026 by itself. Set
+     `oregon_last_win` to `2026-11-28`, or the counter falls back to 2023.
+   - Confirm dates with UW. fbschedules.com reports Apple Cup in Pullman Aug 28 and Portland State at home
+     Sept 11. ESPN had no 2027 games as of 2026-12-22.
+   - Copy: "The 2026 Slate" in `index.html`, `OPP` burns in `snark.js` (Oregon is "The finale. In Eugene."),
+     README features. Decide whether the siren "this season" total resets.
+2. **"Who's actually coming?"** — extend the Where We Watching card with In / Maybe / Couch
    and a meetup time, so five people get a headcount instead of an anonymous tally.
    Reuses `/api/watch` (one record per voter id per game).
-2. **Cope button** — loss-day emergency button: one tap, a cope line, maybe a sad trombone.
+3. **Cope button** — loss-day emergency button: one tap, a cope line, maybe a sad trombone.
    Trivial once the lines exist.
-3. **Crew quote bank** — seed the crew's actual lines into the trash-talk generator.
+4. **Crew quote bank** — seed the crew's actual lines into the trash-talk generator.
    *Blocked on Mike sending the lines.*
-4. **Postgame mood tint** — the 72h gloat/cope window already changes the headline and
+5. **Postgame mood tint** — the 72h gloat/cope window already changes the headline and
    share text; add a subtle win/loss body tint so the mood is visible at a glance
    (like the Oregon-week green and the gameday class).
+
+## Cleanup
+- **Delete by 2027-03-01, on OMV:** `~/dawghaus-data-backup-2026-12-22` and `-23`, and the old `git stash` entries
+  in the dawghaus checkout. Siren counts were already recovered; older watch votes in the stashes were not.
 
 ## Held (decided, not building for now)
 - **Score-prediction poll** — nickname + both scores, lock at confirmed kickoff, season
@@ -27,6 +41,8 @@ features that live in the during-game or post-game moment. No logins, minimal st
   only if we add more sounds.
 
 ## Shipped (so nobody re-proposes it)
+- 2026-12-23: live data out of git; `deploy.sh` no longer stashes; updater rebuilds a season from ESPN.
+- 2026-12-22: bowl-day fixes (Oregon win counter, Oregon record, neutral-site weather/share cards, bowl ending).
 - 2026-09-27: post-game gloat/cope lines hold still per page load (were rerolling every
   second); `web` container excluded from WUD.
 - 2026-09-19: share card live mode (score, quarter, clock); PWA self-reloads onto a new

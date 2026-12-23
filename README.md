@@ -11,9 +11,9 @@ Built to self-host on an OMV server in Docker and expose via a Cloudflare tunnel
 - ⏳ Dual countdowns: first CFB game (Week 0) + first Husky game (the Apple Cup 🍎).
 - 🐺 Full 2026 schedule with per-game countdowns, TV, and auto W/L once games finish.
 - 🏆 **Forever Pac-12 Champions** banner (2023 — the last one ever).
-- ☠️ "Days since we beat Oregon" counter + countdown to the Nov 28 revenge game in Eugene.
+- ☠️ "Days since we beat Oregon" counter (reset 2026-11-28: 33-27, in Eugene).
 - 🔥 Hype meter that fills as kickoff approaches.
-- 🌦️ Gameday weather for home games (auto-pulled within 7 days of kickoff).
+- 🌦️ Gameday weather for home and neutral-site games (auto-pulled within 7 days of kickoff).
 - 📣 Installable PWA + one-tap share so your buddies can add it to their home screens.
 - 😈 Full-degenerate snark engine, rotating daily.
 - 🗑️ Trash Talk of the Day + a "generate more disrespect" button (Oregon-weighted, naturally).
@@ -25,9 +25,10 @@ Built to self-host on an OMV server in Docker and expose via a Cloudflare tunnel
 
 ## Architecture
 
-Two tiny containers, no build step:
+Three tiny containers, no build step:
 
 - **web** — `nginx:alpine` serving the static PWA in `web/` plus the JSON in `data/`.
+- **api** — `python:3.12-alpine` running `api/server.py`: the shared siren counter and watch-spot votes.
 - **updater** — `python:3.12-alpine` running `updater/update.py` on a loop. It pulls the
   live UW schedule from ESPN's free API and merges kickoff times / TV / scores onto the
   hand-written schedule (`seed/schedule.json`), and fetches gameday weather from Open-Meteo. **No API keys.**
@@ -73,8 +74,8 @@ ingress:
 
 ### Tuning
 
-- `UPDATE_INTERVAL` (in `docker-compose.yml`) — refresh cadence in seconds. Default 6h;
-  drop to ~`1800` (30 min) once the season starts and kickoff times/scores move.
+- `UPDATE_INTERVAL` (in `docker-compose.yml`) — refresh cadence in seconds. Default 30 min;
+  it drops to `LIVE_INTERVAL` (2 min) by itself around a game.
 
 ## Editing the schedule / data
 
