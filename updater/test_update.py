@@ -1,5 +1,5 @@
 """Stdlib unit tests for the updater. Run: python3 -m unittest updater/test_update.py"""
-import os, tempfile, unittest
+import json, os, tempfile, unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 import update
@@ -69,12 +69,55 @@ class OregonTest(unittest.TestCase):
         self.assertEqual(o["last_loss"]["opponent"], "Washington")
         self.assertEqual(o["next"]["opponent"], "Houston")
 
-    def test_postseason_miss_is_not_fatal(self):
+    def test_half_a_season_keeps_last_good(self):
         def fetch(u):
             if "seasontype=3" in u: raise TimeoutError("slow")
             return self.REG
         with mock.patch.object(update, "fetch_json", fetch):
-            self.assertEqual(update.fetch_oregon()["record"]["l"], 1)
+            self.assertIsNone(update.fetch_oregon())
+
+
+class SeedTest(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
+        self.dir = d.name
+        self.seed, self.live = os.path.join(d.name, "seed.json"), os.path.join(d.name, "schedule.json")
+
+    def put(self, path, **kw):
+        with open(path, "w") as f: json.dump(kw, f)
+
+    def get(self, path):
+        with open(path) as f: return json.load(f)
+
+    def test_missing_live_file_is_seeded(self):
+        self.put(self.seed, season=2026)
+        self.assertTrue(update.ensure_schedule(self.seed, self.live))
+        self.assertEqual(self.get(self.live), {"season": 2026})
+
+    def test_live_results_survive_a_restart(self):
+        self.put(self.seed, season=2026); self.put(self.live, season=2026, record="9-4")
+        update.ensure_schedule(self.seed, self.live)
+        self.assertEqual(self.get(self.live)["record"], "9-4")
+
+    def test_new_season_archives_the_old_one(self):
+        self.put(self.seed, season=2027); self.put(self.live, season=2026, record="9-4")
+        update.ensure_schedule(self.seed, self.live)
+        self.assertEqual(self.get(self.live), {"season": 2027})
+        self.assertEqual(self.get(os.path.join(self.dir, "schedule-2026.json"))["record"], "9-4")
+
+    def test_no_seed_no_live(self):
+        self.assertFalse(update.ensure_schedule(self.seed, self.live))
+
+    def test_bowl_rematch_does_not_overwrite_regular_season(self):
+        self.put(self.live, season=2026, games=[{"id": "asu", "opponent": "Arizona State", "abbr": "ARI", "date": "2026-09-06"}])
+        us = lambda n: ("264", "Washington", n)
+        reg = {"events": [espn_event("1", "2026-09-06T20:00Z", us(10), ("9", "Arizona State", 7))]}
+        post = {"events": [espn_event("2", "2026-12-23T01:30Z", us(41), ("9", "Arizona State", 23))]}
+        with mock.patch.object(update, "fetch_json", lambda u: post if "seasontype=3" in u else reg), \
+             mock.patch.object(update, "SCHEDULE", self.live):
+            for _ in range(2):  # second pass: the appended bowl must match itself
+                sched, _changed = update.merge_schedule(); self.put(self.live, **sched)
+        self.assertEqual([g["result"] for g in sched["games"]], ["W 10-7", "W 41-23"])
 
 
 class BowlTest(unittest.TestCase):

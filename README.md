@@ -30,7 +30,7 @@ Two tiny containers, no build step:
 - **web** — `nginx:alpine` serving the static PWA in `web/` plus the JSON in `data/`.
 - **updater** — `python:3.12-alpine` running `updater/update.py` on a loop. It pulls the
   live UW schedule from ESPN's free API and merges kickoff times / TV / scores onto the
-  hand-seeded `data/schedule.json`, and fetches gameday weather from Open-Meteo. **No API keys.**
+  hand-written schedule (`seed/schedule.json`), and fetches gameday weather from Open-Meteo. **No API keys.**
 
 The seeded schedule means the app works immediately; ESPN fills in exact kickoff times and
 TV networks automatically as they're announced (which, per your note, won't be much until the
@@ -52,10 +52,11 @@ on the OMV box (`deploy@192.168.1.200`, reached via the `ssh omv` alias). To shi
 ```bash
 ssh omv
 cd /srv/dev-disk-by-uuid-.../compose/dawghaus
-./deploy.sh        # stashes local data changes, git pull, pull images, recreate
+./deploy.sh        # git pull, pull images, recreate
 ```
 
-`deploy.sh` stashes the updater's local rewrites of `data/` before pulling, so it's safe to re-run.
+Live state in `data/` is not in git and `deploy.sh` never touches it, so it's safe to re-run. It stops if tracked
+files were edited on the server.
 
 ## Cloudflare tunnel
 
@@ -77,9 +78,10 @@ ingress:
 
 ## Editing the schedule / data
 
-Everything lives in `data/schedule.json`:
+The hand-written schedule is `seed/schedule.json`. The updater copies it to `data/schedule.json` (live, not in git) on
+first run, and again when `season` goes up, keeping the old season as `data/schedule-<season>.json`:
 
-- `oregon_last_win` — date of the last win over Oregon (currently `2023-12-01`, the Pac-12 title game).
+- `oregon_last_win` — date of the last win over Oregon (seeded `2023-12-01`, the Pac-12 title game; a win in this season's results takes over).
 - `cfb_opener.date` — Week 0 kickoff used for the CFB countdown.
 - `games[]` — opponent, date, `home`, `tv`, `result`, and `rivalry` (`apple-cup` / `oregon`).
 

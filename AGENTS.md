@@ -29,7 +29,9 @@ Working name **DawgHaus**; public-name idea is *Purple Reign*.
 ## Stack & layout
 No build step. Vanilla HTML/CSS/JS PWA + two stock-image Docker containers.
 - `web/` — the PWA: `index.html`, `css/styles.css`, `js/{app,snark,trashtalk,fightsong,touchdown}.js`, `sw.js`, `manifest.webmanifest`, `icons/`, `audio/`.
-- `data/schedule.json` — hand-seeded 2026 schedule; the updater merges live data onto it.
+- `seed/schedule.json` — hand-written season schedule, in git. The updater copies it to `data/` when there is no live file,
+  or when its `season` is newer (the old one is kept as `data/schedule-<season>.json`). Editing the seed mid-season does NOT change the live file.
+- `data/` — live state (schedule, oregon, weather, siren, watch, notify). **Not in git; it exists only on OMV.**
 - `updater/update.py` — stdlib-only; pulls ESPN (team **264**) for kickoff/TV/scores and Open-Meteo for home-game weather. No API keys. Runs on a loop (`UPDATE_INTERVAL`, default 1800 s; see ESPN gotchas for the live-game interval).
 - `api/server.py` — stdlib HTTP server, the ONLY stateful piece: shared siren tap counter at `/api/siren` (GET/POST, `data/siren.json`) and where-we-watching votes at `/api/watch` (GET `?game=`, POST `{game,voter,spot}`, `data/watch.json`, one vote per voter id per game). Light per-IP rate limit. Spot names are user text: render with textContent only. nginx proxies `/api/` → `api:8080` (lazy Docker-DNS resolve so nginx boots even if api is slow).
 - `docker-compose.yml` (web=nginx, api=python, updater=python), `nginx.conf`, `deploy.sh`, `BACKLOG.md`.
@@ -37,11 +39,7 @@ No build step. Vanilla HTML/CSS/JS PWA + two stock-image Docker containers.
 ## Deploy
 - GitHub: **https://github.com/AustinML93/Dawghaus** (public). `gh` is authed as AustinML93; commits authored as Mike Larsen. End commit messages with `Co-Authored-By: <the model that did the work> <noreply@anthropic.com> (the harness supplies the exact trailer)`.
 - OMV: `ssh omv` (deploy@192.168.1.200 with the homelab key; a bare `ssh deploy@192.168.1.200` is refused), cloned at `/srv/dev-disk-by-uuid-5c291e74-2a76-4eb0-924b-7bf8f9eca72c/compose/dawghaus`.
-- Ship: commit + push, then on the box `./deploy.sh` (stash → pull → pull images → **up -d --force-recreate**).
-- **⚠️ Do NOT run `deploy.sh` during the postseason (until it is fixed).** Its stash takes the live `data/` with it:
-  siren counts and watch votes are lost on every deploy, and once ESPN's bare schedule endpoint goes postseason-only
-  the regular-season results can't refill. Instead: back up `data/`, `git pull --ff-only`, `docker compose restart updater`
-  (web files are served straight from the checkout). Never commit a change to `data/schedule.json` in that window.
+- Ship: commit + push, then on the box `./deploy.sh` (pull → pull images → **up -d --force-recreate**; stops if tracked files were edited on the box, never touches `data/`).
 - **Port 1889** (UW's first-ever game). Cloudflare tunnel (dashboard-managed) routes `dawghaus.austinmlapps.com` → `http://localhost:1889`. Mike owns tunnel/DNS changes.
 
 ## ⚠️ Caching — read before debugging "my change isn't live"
@@ -61,9 +59,9 @@ These each cost real time once. In order of how often they bite:
   is rewritten from them (games get moved: Apple Cup 2026 shifted to Sunday; Iowa/Purdue
   are Friday nights).
 - **The bare schedule endpoint serves only the current season type.** Once bowls are set it returns just the bowl
-  (this turned Oregon "0-0, undefeated" in Dec 2026). Use `?seasontype=2` / `=3` to get each half.
+  (this turned Oregon "0-0, undefeated" in Dec 2026). `fetch_events` asks for `?seasontype=2` and `=3`; never go back to the bare URL.
 - ESPN marks one team "home" at neutral sites too; check `neutral` before assuming Seattle.
-- Sanity check: `docker logs dawghaus-updater` should show `ESPN returned 12 events` (1 in bowl season), and the
+- Sanity check: `docker logs dawghaus-updater` should show `ESPN returned 12 events` (13 with a bowl), and the
   footer's "last synced" should be recent. The UI shows a ⚠️ if `sync_error` is set or data is >24h old.
 - The updater polls every `UPDATE_INTERVAL` (30 min) and drops to `LIVE_INTERVAL` (2 min)
   from 1h before kickoff until final; the page re-fetches every 60s in that window.

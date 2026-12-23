@@ -1,50 +1,43 @@
 #!/bin/bash
 # DawgHaus deploy/update script for OMV and Linux servers.
-# Pulls latest code, refreshes images, restarts. Safe to run repeatedly.
+# Pulls latest code, refreshes images, recreates containers. Safe to run repeatedly.
+# Live state in data/ is not in git, and this script never touches it.
 #
 # Usage: ./deploy.sh
 
-set -e
-
+set -euo pipefail
 cd "$(dirname "$0")"
 
-echo ""
-echo "========================================="
-echo "  DawgHaus 🐺 — Deploy / Update"
-echo "========================================="
-echo ""
+# Everything runs inside main() so bash has read the whole script before
+# git pull replaces this file underneath it.
+main() {
+  echo "=== DawgHaus 🐺 — Deploy / Update ==="
 
-echo "[1/5] Stashing local changes (updater rewrites data/)..."
-git stash --include-untracked 2>/dev/null && echo "      Stashed." || echo "      Nothing to stash."
-echo ""
+  # Never stash: that is how siren counts and votes used to disappear.
+  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    echo "STOP: tracked files were edited on this box. Nothing was changed."
+    git status --short --untracked-files=no
+    echo "Commit those edits in the repo, or 'git checkout -- <file>' to drop them, then re-run."
+    exit 1
+  fi
 
-echo "[2/5] Pulling latest code..."
-git pull
-echo ""
-echo "      Latest commits:"
-git log --oneline -3 | sed 's/^/      /'
-echo ""
+  echo "[1/4] Pulling latest code..."
+  git pull --ff-only
+  git log --oneline -3 | sed 's/^/      /'
 
-echo "[3/5] Pulling base images..."
-docker compose pull
-echo ""
+  echo "[2/4] Pulling base images..."
+  docker compose pull
 
-echo "[4/5] Recreating containers..."
-# --force-recreate is required: nginx.conf is a single-file bind mount, and
-# git pull replaces the file (new inode), so a plain restart keeps serving the
-# OLD config. Recreating re-binds the mount to the current file.
-docker compose up -d --force-recreate
-echo ""
+  echo "[3/4] Recreating containers..."
+  # --force-recreate is required: nginx.conf is a single-file bind mount, and
+  # git pull replaces the file (new inode), so a plain restart keeps serving the
+  # OLD config. Recreating re-binds the mount to the current file.
+  docker compose up -d --force-recreate
 
-echo "[5/5] Status:"
-docker compose ps
-echo ""
+  echo "[4/4] Status:"
+  docker compose ps
+  echo "Running on http://localhost:1889   Logs: docker compose logs -f   Bow down. 🐺"
+}
 
-echo "========================================="
-echo "  DawgHaus is running on port 1889"
-echo "  http://localhost:1889"
-echo "========================================="
-echo ""
-echo "  Logs:   docker compose logs -f"
-echo "  Bow down. 🐺"
-echo ""
+main "$@"
+exit

@@ -52,4 +52,5 @@ services:
       - STALE_ALERT_HOURS=6
     volumes:
       - ./updater:/app:ro
-      - ./data:/data            # shared with web (read-only there)
+      - ./seed:/seed:ro         # hand-written schedule; copied to data/ if missing or a new season
+      - ./data:/data            # live state, not in git; shared with web (read-only there)

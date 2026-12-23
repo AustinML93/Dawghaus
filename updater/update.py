@@ -9,15 +9,16 @@ scores. Failures are non-fatal: we keep the last good file.
 
 ⚠️ ESPN gotcha (bit us Aug–Sep 2026): their Akamai edge returns 403 to custom
 User-Agents ("DawgHaus/1.0", and even a spoofed Chrome UA) but happily serves the
-stock Python-urllib / curl UAs. So: send NO custom User-Agent. The bare endpoint
-defaults to the current season, so no `?season=` needed either.
+stock Python-urllib / curl UAs. So: send NO custom User-Agent. The endpoint
+defaults to the current season, so no `?season=` needed either (but see fetch_events).
 """
-import json, os, sys, time, urllib.parse, urllib.request, urllib.error
+import json, os, shutil, sys, time, urllib.parse, urllib.request, urllib.error
 from datetime import datetime, timezone, date, timedelta
 from zoneinfo import ZoneInfo
 
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 SCHEDULE = os.path.join(DATA_DIR, "schedule.json")
+SEED = os.environ.get("SEED_SCHEDULE", "/seed/schedule.json")  # hand-written, in git, read-only
 WEATHER = os.path.join(DATA_DIR, "weather.json")
 OREGON = os.path.join(DATA_DIR, "oregon.json")
 TEAM_ID = 264  # Washington Huskies
@@ -219,26 +220,59 @@ def parse_event(ev, team_id=TEAM_ID):
     return out
 
 
+def fetch_events(url, team_id):
+    """All of a team's games this season, parsed. The bare endpoint serves only the
+    CURRENT season type: once bowls are set it drops the regular season (Dec 2026:
+    Oregon turned "0-0, undefeated"). So ask for both halves, and let either
+    failing fail the sync, rather than pass off half a season as fresh."""
+    out = []
+    for season_type, post in ((2, False), (3, True)):
+        for raw in fetch_json(f"{url}?seasontype={season_type}").get("events") or []:
+            ev = parse_event(raw, team_id)
+            if ev:
+                ev["postseason"] = post
+                out.append(ev)
+    return out
+
+
+def ensure_schedule(seed=SEED, live=SCHEDULE):
+    """Live data is not in git; start it from the seed. When the seed moves to a new
+    season, keep the finished one as schedule-<season>.json and start over."""
+    if os.path.exists(seed):
+        season = json.load(open(seed)).get("season")
+        if os.path.exists(live):
+            old = json.load(open(live)).get("season")
+            if not (old and season and season > old):
+                return True
+            archive = os.path.join(os.path.dirname(live), f"schedule-{old}.json")
+            shutil.copyfile(live, archive)
+            log(f"new season: archived {old} to {archive}")
+        shutil.copyfile(seed, live + ".tmp")
+        os.replace(live + ".tmp", live)
+        log(f"schedule seeded for {season}")
+    return os.path.exists(live)
+
+
 def merge_schedule():
     sched = json.load(open(SCHEDULE))
     try:
-        data = fetch_json(ESPN)
+        events = fetch_events(ESPN, TEAM_ID)
     except (urllib.error.URLError, TimeoutError, ValueError) as e:
         log("ESPN fetch failed (keeping last good data):", e)
         sched["sync_error"] = f"{datetime.now(timezone.utc).isoformat(timespec='seconds')}: {e}"
         return sched, False
 
-    events = [parse_event(ev) for ev in (data.get("events") or [])]
-    events = [e for e in events if e]
     log(f"ESPN returned {len(events)} events")
 
     def find_event(g):
         keys = {norm(g.get("opponent")), norm(g.get("abbr"))} - {""}
-        for e in events:
+        # A bowl can be a rematch: never match one against the regular-season game.
+        pool = [e for e in events if e["postseason"] == bool(g.get("postseason"))]
+        for e in pool:
             if keys & e["opponent_keys"]:
                 return e
         # last resort: ESPN displayName starts with our name ("Utah State Aggies")
-        for e in events:
+        for e in pool:
             if norm(e["opponent_name"]).startswith(norm(g.get("opponent"))):
                 return e
         return None
@@ -390,21 +424,11 @@ def fetch_weather(sched):
 def fetch_oregon():
     """Oregon's season, record, AP rank, and every loss — for maximum shade.
     Non-fatal on failure: caller keeps the last good oregon.json."""
-    # The bare endpoint serves only the CURRENT season type: once bowls are set it
-    # drops the regular season and Oregon turns "0-0, undefeated" (Dec 2026). Ask
-    # for both halves explicitly.
     try:
-        raw = fetch_json(ESPN_OREGON + "?seasontype=2").get("events") or []
+        events = fetch_events(ESPN_OREGON, OREGON_TEAM_ID)
     except (urllib.error.URLError, TimeoutError, ValueError) as e:
         log("Oregon ESPN fetch failed (keeping last good data):", e)
         return None
-    try:
-        raw = raw + (fetch_json(ESPN_OREGON + "?seasontype=3").get("events") or [])
-    except (urllib.error.URLError, TimeoutError, ValueError) as e:
-        log("Oregon postseason fetch failed (regular season only):", e)
-
-    events = [parse_event(ev, team_id=OREGON_TEAM_ID) for ev in raw]
-    events = [e for e in events if e]
     events.sort(key=lambda e: (e["date"], e["kickoff"] or ""))
     log(f"ESPN returned {len(events)} Oregon events")
 
@@ -544,8 +568,8 @@ def run_once(with_weather=True):
 if __name__ == "__main__":
     if "--test-notify" in sys.argv:
         sys.exit(0 if Notifier().test() else 1)
-    if not os.path.exists(SCHEDULE):
-        log("FATAL: seed schedule not found at", SCHEDULE); sys.exit(1)
+    if not ensure_schedule():
+        log("FATAL: no live schedule at", SCHEDULE, "and no seed at", SEED); sys.exit(1)
     notifier = Notifier()
     log("ntfy alerts " + (f"on (stale after {STALE_ALERT_HOURS:g}h)" if NTFY_URL else "off (NTFY_URL not set)"))
     last_wx = 0.0
