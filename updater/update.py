@@ -88,6 +88,15 @@ def parse_espn_date(s):
     return datetime.strptime(s, "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc)
 
 
+def event_season(ev):
+    """Season year of a raw ESPN event. January games belong to the year before."""
+    year = (ev.get("season") or {}).get("year")
+    if year:
+        return int(year)
+    d = parse_espn_date(ev["date"])
+    return d.year - 1 if d.month < 7 else d.year
+
+
 def get_rank(competitor):
     """AP/curated rank off a competitor entry. ESPN uses 99 for 'unranked'."""
     if not competitor:
@@ -173,6 +182,7 @@ def parse_event(ev, team_id=TEAM_ID):
         "zip": addr.get("zipCode"),
         "rank": get_rank(us),
         "espnId": ev.get("id"),
+        "season": event_season(ev),
         "date": day,
         "kickoff": kickoff,
         "timeConfirmed": time_valid,
@@ -263,6 +273,15 @@ def merge_schedule():
         return sched, False
 
     log(f"ESPN returned {len(events)} events")
+    # ESPN's default season and ours roll over on different days. Opponents repeat every
+    # year, so without this a new seed fills up with last year's scores, and a finished
+    # season gets next year's games written over it.
+    season = sched.get("season")
+    if season:
+        other = sum(e["season"] != season for e in events)
+        if other:
+            log(f"  ignoring {other} event(s) not from the {season} season")
+        events = [e for e in events if e["season"] == season]
 
     def find_event(g):
         keys = {norm(g.get("opponent")), norm(g.get("abbr"))} - {""}
@@ -343,7 +362,8 @@ def merge_schedule():
         changed = True
 
     # AP/curated rank and W-L record, surfaced at the top level for the UI.
-    rank = current_rank(events)
+    # No events for our season means no news, not "unranked".
+    rank = current_rank(events) if events else sched.get("rank")
     if sched.get("rank") != rank:
         sched["rank"] = rank; changed = True
     record = compute_record(sched["games"])

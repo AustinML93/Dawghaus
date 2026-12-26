@@ -8,12 +8,14 @@ _Rewritten in place at every close-out; history lives in git._
 - **Landed (pushed + deployed; OMV runs the code at `786387d`):**
   - `0ac349f` — bowl-day fixes: "days since we beat Oregon" now comes from results, Oregon's real record (both season halves), neutral-site weather and share cards, and the final result holds the hero for 72h with bowl gloat/cope lines. Shell `?v=15`.
   - `786387d` — **live data is out of git.** `deploy.sh` used to stash `data/` on every run, which wiped siren counts and votes. Schedule seed moved to `seed/`; an empty `data/` rebuilds all results from ESPN (not sirens or votes).
-- **Tests:** `cd updater && python3 -m unittest test_update` — 21 passing (12-23).
+- **Committed 12-26, not pushed or deployed:** the updater ignores ESPN events from other seasons (guards both a new seed and a finished season).
+- **Tests:** `cd updater && python3 -m unittest test_update` — 24 passing (12-26).
 - **Verified live (12-23):** new `deploy.sh` ran on OMV; public site shows 9–4, 13 results, Oregon 8–4, siren total 65 (19 lost pulls restored from stashes). v15 checked in desktop Chrome only, **not confirmed on the Pixel**. No normal deploy with new commits has run on OMV yet (rehearsed on clones).
 - **Ops facts:** containers write `data/*.json` as root, so `deploy` can replace those files (it owns the directory) but not overwrite them in place. Leftover backups and stashes: see BACKLOG "Cleanup".
 - **Next session — pick from:**
-  1. **2027 hype mode** (Mike: next week or in the new year). Steps and one real trap are in BACKLOG "Next up" #1.
-  2. "Who's actually coming?" for the 2027 season.
+  1. **2027 hype mode** (Mike: next week or in the new year). Steps are in BACKLOG "Next up" #1.
+  2. UX refresh: needs scope from Mike first (BACKLOG #2).
+  3. "Who's actually coming?" for the 2027 season.
   - Held: score predictions (Mike, 2026-09-12). Waiting on Mike's lines: cope button, crew quotes.
 
 A snarky, Husky-themed PWA: countdowns to the first college football game and the first

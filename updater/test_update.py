@@ -120,6 +120,47 @@ class SeedTest(unittest.TestCase):
         self.assertEqual([g["result"] for g in sched["games"]], ["W 10-7", "W 41-23"])
 
 
+class SeasonGuardTest(unittest.TestCase):
+    """ESPN's default season and ours roll over on different days."""
+    US = ("264", "Washington")
+
+    def merge(self, sched, reg, post=()):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
+        live = os.path.join(d.name, "schedule.json")
+        with open(live, "w") as f: json.dump(sched, f)
+        with mock.patch.object(update, "fetch_json",
+                               lambda u: {"events": list(post if "seasontype=3" in u else reg)}), \
+             mock.patch.object(update, "SCHEDULE", live):
+            return update.merge_schedule()[0]
+
+    def event(self, year, *a, **kw):
+        return {**espn_event(*a, **kw), "season": {"year": year}}
+
+    def test_new_seed_ignores_last_seasons_scores(self):
+        wsu = {"id": "wsu", "opponent": "Washington State", "abbr": "WSU", "date": "2027-08-28", "result": None}
+        out = self.merge({"season": 2027, "games": [dict(wsu)]},
+            [self.event(2026, "1", "2026-09-06T20:00Z", (*self.US, 24), ("265", "Washington State", 10))],
+            [self.event(2026, "2", "2026-12-23T01:40Z", (*self.US, 41), ("9", "Arizona State", 23))])
+        self.assertEqual(out["games"], [wsu])
+        self.assertEqual(out["record"], {"w": 0, "l": 0})
+
+    def test_finished_season_survives_espn_rolling_over(self):
+        wsu = {"id": "wsu", "opponent": "Washington State", "abbr": "WSU", "date": "2026-09-06", "result": "W 24-10"}
+        out = self.merge({"season": 2026, "rank": 22, "games": [dict(wsu)]},
+            [self.event(2027, "3", "2027-08-28T20:00Z", (*self.US, None), ("265", "Washington State", None), done=False),
+             self.event(2027, "4", "2027-09-11T20:00Z", (*self.US, None), ("2502", "Portland State", None), done=False)])
+        self.assertEqual(out["games"], [wsu])
+        self.assertEqual(out["rank"], 22)
+
+    def test_january_game_belongs_to_the_season_before(self):
+        out = self.merge({"season": 2026, "games": []}, [],
+            [self.event(2026, "5", "2027-01-02T01:00Z", (*self.US, 30), ("9", "Arizona State", 20))])
+        self.assertEqual([g["result"] for g in out["games"]], ["W 30-20"])
+        # ... even if ESPN ever drops the season block
+        self.assertEqual(update.event_season({"date": "2027-01-02T01:00Z"}), 2026)
+        self.assertEqual(update.event_season({"date": "2027-08-28T20:00Z"}), 2027)
+
+
 class BowlTest(unittest.TestCase):
     def test_parse_event_reads_bowl_and_venue(self):
         e = update.parse_event(espn_event("9", "2026-12-23T01:30Z", ("264", "Washington", None), ("9", "Arizona State", None),

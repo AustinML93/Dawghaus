@@ -7,23 +7,25 @@ features that live in the during-game or post-game moment. No logins, minimal st
 
 ## Next up (ordered by leverage)
 1. **2027 hype mode** — back to the preseason look: two countdowns and the long hype ramp.
-   - ⚠️ **Trap, fix first:** the updater matches games by opponent and never checks the year. Until ESPN's
-     default season rolls to 2027, a 2027 seed would be filled with 2026 scores (WSU "W 24-10", the bowl too).
-     Make it ignore events from another season, with a failing test first.
+   - Year trap fixed 2026-12-26: the updater ignores events from any season but the schedule's own, so a 2027
+     seed can ship before ESPN rolls over (every game logs "no ESPN match" until then; that is expected).
    - Write the 2027 `seed/schedule.json` and set `season: 2027`; the updater archives 2026 by itself. Set
      `oregon_last_win` to `2026-11-28`, or the counter falls back to 2023.
    - Confirm dates with UW. fbschedules.com reports Apple Cup in Pullman Aug 28 and Portland State at home
      Sept 11. ESPN had no 2027 games as of 2026-12-22.
    - Copy: "The 2026 Slate" in `index.html`, `OPP` burns in `snark.js` (Oregon is "The finale. In Eugene."),
      README features. Decide whether the siren "this season" total resets.
-2. **"Who's actually coming?"** — extend the Where We Watching card with In / Maybe / Couch
+2. **UX refresh** (Mike, 2026-12-26) — scope not set yet. Start by getting from Mike what bugs him and which
+   phone moments matter most, then screenshot the current site (light + dark, phone size) and agree on a direction
+   before any code. Best done in the offseason, alongside or just before hype mode, since both rework the hero.
+3. **"Who's actually coming?"** — extend the Where We Watching card with In / Maybe / Couch
    and a meetup time, so five people get a headcount instead of an anonymous tally.
    Reuses `/api/watch` (one record per voter id per game).
-3. **Cope button** — loss-day emergency button: one tap, a cope line, maybe a sad trombone.
+4. **Cope button** — loss-day emergency button: one tap, a cope line, maybe a sad trombone.
    Trivial once the lines exist.
-4. **Crew quote bank** — seed the crew's actual lines into the trash-talk generator.
+5. **Crew quote bank** — seed the crew's actual lines into the trash-talk generator.
    *Blocked on Mike sending the lines.*
-5. **Postgame mood tint** — the 72h gloat/cope window already changes the headline and
+6. **Postgame mood tint** — the 72h gloat/cope window already changes the headline and
    share text; add a subtle win/loss body tint so the mood is visible at a glance
    (like the Oregon-week green and the gameday class).
 
