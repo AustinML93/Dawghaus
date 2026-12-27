@@ -24,6 +24,7 @@ SEED = os.environ.get("SEED_SCHEDULE", "/seed/schedule.json")  # hand-written, i
 WEATHER = os.path.join(DATA_DIR, "weather.json")
 OREGON = os.path.join(DATA_DIR, "oregon.json")
 WIRE = os.path.join(DATA_DIR, "wire.json")  # offseason headlines, see wire.py
+WIRE_INTERVAL = 7200  # Google rate-limits; headlines can wait
 TEAM_ID = 264  # Washington Huskies
 OREGON_TEAM_ID = 2483  # Oregon Ducks — tracked for shade purposes
 INTERVAL = int(os.environ.get("UPDATE_INTERVAL", "1800"))
@@ -579,6 +580,8 @@ def refresh_wire(sched):
     if in_season(sched):
         return
     try:
+        if time.time() - os.path.getmtime(WIRE) < WIRE_INTERVAL:
+            return
         with open(WIRE) as f:
             previous = json.load(f)
     except (OSError, ValueError):

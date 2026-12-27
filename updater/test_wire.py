@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 from unittest import mock
 import update, wire
 
+wire.PAUSE = 0
+
 NOW = datetime(2026, 12, 26, 22, 0, tzinfo=timezone.utc)
 quiet = lambda *a: None
 
@@ -80,11 +82,23 @@ class BuildTest(unittest.TestCase):
     def test_one_dead_side_keeps_its_old_headlines_and_time(self):
         def fetch(url):
             if "Oregon" in url or url.endswith("2483"): raise OSError("403")
-            return json.dumps({"articles": []}) if url.startswith(wire.ESPN_NEWS) else RSS
+            return json.dumps({"articles": [{"type": "Media"}]}) if url.startswith(wire.ESPN_NEWS) else RSS
         out = wire.build(self.OLD, fetch, NOW, quiet)
         self.assertEqual(out["ducks"], self.OLD["ducks"])
         self.assertEqual([i["title"] for i in out["uw"]["items"]], ["Washington WR Joe Smith enters transfer portal"])
         self.assertEqual(out["uw"]["checked"], NOW.isoformat())
+
+    def test_one_blocked_search_keeps_headlines_and_is_not_a_fresh_check(self):
+        # First deploy, 2026-12-26: Google 429'd two searches and Bonner vanished from the card.
+        bonner = {"title": "Washington running back Brian Bonner Jr. enters transfer portal", "url": "https://n.test/2",
+                  "source": "Huskies Wire", "tag": "portal", "at": "2026-12-25T00:31+00:00"}
+        old = {**self.OLD, "uw": {"checked": "2026-12-26T18:00:00+00:00", "items": [bonner]}}
+        def fetch(url):
+            if "when%3A7d" in url or "2483" in url or "Oregon" in url: raise OSError("429")
+            return json.dumps({"articles": [{"type": "Media"}]}) if url.startswith(wire.ESPN_NEWS) else RSS
+        out = wire.build(old, fetch, NOW, quiet)["uw"]
+        self.assertEqual([i["title"] for i in out["items"]], ["Washington WR Joe Smith enters transfer portal", bonner["title"]])
+        self.assertEqual(out["checked"], "2026-12-26T18:00:00+00:00")
 
     def test_empty_feeds_count_as_failure(self):
         fetch = lambda u: "{}" if u.startswith(wire.ESPN_NEWS) else "<rss><channel/></rss>"
@@ -99,6 +113,16 @@ class BuildTest(unittest.TestCase):
 
 
 class UpdaterTest(unittest.TestCase):
+    def test_google_is_not_asked_every_cycle(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "wire")
+            with open(path, "w") as f: f.write("{}")
+            with mock.patch.multiple(update, WIRE=path, log=quiet), \
+                 mock.patch.object(update.wire, "build", return_value=None) as build:
+                update.refresh_wire({"games": []}); self.assertEqual(build.call_count, 0)
+                os.utime(path, (0, 0))
+                update.refresh_wire({"games": []}); self.assertEqual(build.call_count, 1)
+
     def test_season_window(self):
         g = lambda *st: {"games": [{"bye": True}] + [{"status": s} for s in st]}
         self.assertFalse(update.in_season(g("pre", "pre")))

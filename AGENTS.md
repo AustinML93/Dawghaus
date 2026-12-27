@@ -11,7 +11,7 @@ _Rewritten in place at every close-out; history lives in git._
 - **Deployed 12-26 (`8f2efac`):** the updater ignores ESPN events from other seasons (guards both a new seed and a finished season).
   First normal run of the new `deploy.sh`; siren and vote files came through byte-identical.
 - **Shipped 12-26:** the Offseason Wire + Duck Wire card (`updater/wire.py`, `web/js/wire.js`). Shell `?v=16`.
-- **Tests:** `cd updater && python3 -m unittest test_update test_wire` — 38 passing (12-26).
+- **Tests:** `cd updater && python3 -m unittest test_update test_wire` — 40 passing (12-26).
 - **Verified live (12-23):** new `deploy.sh` ran on OMV; public site shows 9–4, 13 results, Oregon 8–4, siren total 65 (19 lost pulls restored from stashes). v15 checked in desktop Chrome only, **not confirmed on the Pixel**. No normal deploy with new commits has run on OMV yet (rehearsed on clones).
 - **Ops facts:** containers write `data/*.json` as root, so `deploy` can replace those files (it owns the directory) but not overwrite them in place. Leftover backups and stashes: see BACKLOG "Cleanup".
 - **Next session — pick from:**
@@ -42,7 +42,7 @@ No build step. Vanilla HTML/CSS/JS PWA + two stock-image Docker containers.
 - `updater/update.py` — stdlib-only; pulls ESPN (team **264**) for kickoff/TV/scores and Open-Meteo for home and neutral-site weather. No API keys. Runs on a loop (`UPDATE_INTERVAL`, default 1800 s; see ESPN gotchas for the live-game interval).
 - `updater/wire.py` — offseason headlines from Google News RSS + ESPN news into `data/wire.json` (UW portal/big news, Oregon bad news only).
   Off while a season is in progress. Filters are word lists: tune them with `python3 wire.py` (dry run, prints the picks) and add the
-  headline to `test_wire.py`. Injury/death/legal stories are dropped on purpose. A dead feed keeps its old items; the card shows ⚠️ after 24h.
+  headline to `test_wire.py`. Google 429s bursts, so feeds are read one at a time, every 2 hours. Injury/death/legal stories are dropped on purpose. A dead feed keeps its old items; the card shows ⚠️ after 24h.
 - `api/server.py` — stdlib HTTP server, the ONLY stateful piece: shared siren tap counter at `/api/siren` (GET/POST, `data/siren.json`) and where-we-watching votes at `/api/watch` (GET `?game=`, POST `{game,voter,spot}`, `data/watch.json`, one vote per voter id per game). Light per-IP rate limit. Spot names are user text: render with textContent only. nginx proxies `/api/` → `api:8080` (lazy Docker-DNS resolve so nginx boots even if api is slow).
 - `docker-compose.yml` (web=nginx, api=python, updater=python), `nginx.conf`, `deploy.sh`, `BACKLOG.md`.
 

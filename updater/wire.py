@@ -5,9 +5,8 @@ writes a few headlines with links. Never touches the schedule. The card is snark
 anything about injuries, deaths, families or the police is dropped before it gets there.
 Dry run against the real feeds: `python3 wire.py`
 """
-import json, re, urllib.parse, urllib.request
+import json, re, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
@@ -23,6 +22,7 @@ FEEDS = {
 }
 KEEP = {"uw": 5, "ducks": 3}
 MAX_AGE = timedelta(days=30)
+PAUSE = 5  # seconds between feeds: Google 429s a burst of searches (first deploy, 2026-12-26)
 
 # Google News will index anyone, so only outlets we'd actually click. Most trusted first:
 # when several cover one story, the earliest name in this list wins.
@@ -185,8 +185,9 @@ def pick(side, items, now):
 
 
 def build(previous=None, fetch=fetch_text, now=None, log=print):
-    """New wire dict, or None if nothing could be read. A side whose feeds all failed keeps
-    its old headlines and its old `checked` time, so the page can say how stale it is."""
+    """New wire dict, or None if nothing could be read. When any of a side's
+    feeds fail, its old headlines stay in the running and `checked` keeps its old time, so
+    the page never claims a fresh check it didn't get."""
     now = now or datetime.now(timezone.utc)
     jobs = [(side, url) for side, urls in FEEDS.items() for url in urls]
 
@@ -197,16 +198,24 @@ def build(previous=None, fetch=fetch_text, now=None, log=print):
             log(f"wire: a {job[0]} feed failed ({job[1].split('?')[0]}): {e}")
             return None
 
-    with ThreadPoolExecutor(len(jobs)) as pool:
-        results = list(pool.map(attempt, jobs))
+    results = []
+    for n, job in enumerate(jobs):
+        if n:
+            time.sleep(PAUSE)
+        results.append(attempt(job))
     out, any_ok = {}, False
     for side in FEEDS:
+        old = (previous or {}).get(side) or {"checked": None, "items": []}
         got = [r for (s, _), r in zip(jobs, results) if s == side and r is not None]
-        if got:
-            any_ok = True
-            out[side] = {"checked": now.isoformat(), "items": pick(side, [i for r in got for i in r], now)}
-        else:
-            out[side] = (previous or {}).get(side) or {"checked": None, "items": []}
+        if not got:
+            out[side] = old
+            continue
+        any_ok = True
+        items = [i for r in got for i in r]
+        complete = len(got) == len(FEEDS[side])
+        if not complete:
+            items += [{**i, "at": datetime.fromisoformat(i["at"])} for i in old["items"]]
+        out[side] = {"checked": now.isoformat() if complete else old["checked"], "items": pick(side, items, now)}
     return out if any_ok else None
 
 
