@@ -19,6 +19,8 @@ Built to self-host on an OMV server in Docker and expose via a Cloudflare tunnel
 - 🗑️ Trash Talk of the Day + a "generate more disrespect" button (Oregon-weighted, naturally).
 - 🎺 Fight Song button — plays your own `web/audio/fight-song.mp3` if present (Bow Down to
   Washington is public domain, 1915), else a synthesized brass fanfare. Works offline.
+- 📡 Offseason Wire: Husky portal and big-news headlines, plus a Duck Wire that only carries Oregon's bad news.
+  Hides itself once games start.
 - 🌗 Light/dark Husky themes (cream + purple + gold, or deep purple), saved per device.
 
 **Live:** https://github.com/AustinML93/Dawghaus · runs on OMV port **1889** (UW's first-ever game, 1889).

@@ -1,8 +1,9 @@
 /* DawgHaus duck module — a dedicated Oregon-shade appliance. 🦆🖕
  * Everything in here is either a real, checkable fact about Oregon football
  * (twisted for sport) or a joke about programs, fans, money, and fabric.
- * House rules: PG-13, no slurs, no injury/tragedy bits, no naming individual
- * current players or coaches. Programs, cities, uniforms, and history only.
+ * House rules: PG-13, no slurs. Naming players and coaches is fine for football
+ * things: bad games, transfers, trash talk (Mike, 2026-12-26). Never injuries,
+ * tragedy, family or legal trouble.
  * Forever Pac-12 Champions. 2023. The last one ever. It does not expire. */
 
 const DUCKS = (() => {

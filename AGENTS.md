@@ -8,8 +8,10 @@ _Rewritten in place at every close-out; history lives in git._
 - **Landed (pushed + deployed; OMV runs the code at `786387d`):**
   - `0ac349f` — bowl-day fixes: "days since we beat Oregon" now comes from results, Oregon's real record (both season halves), neutral-site weather and share cards, and the final result holds the hero for 72h with bowl gloat/cope lines. Shell `?v=15`.
   - `786387d` — **live data is out of git.** `deploy.sh` used to stash `data/` on every run, which wiped siren counts and votes. Schedule seed moved to `seed/`; an empty `data/` rebuilds all results from ESPN (not sirens or votes).
-- **Committed 12-26, not pushed or deployed:** the updater ignores ESPN events from other seasons (guards both a new seed and a finished season).
-- **Tests:** `cd updater && python3 -m unittest test_update` — 24 passing (12-26).
+- **Deployed 12-26 (`8f2efac`):** the updater ignores ESPN events from other seasons (guards both a new seed and a finished season).
+  First normal run of the new `deploy.sh`; siren and vote files came through byte-identical.
+- **Shipped 12-26:** the Offseason Wire + Duck Wire card (`updater/wire.py`, `web/js/wire.js`). Shell `?v=16`.
+- **Tests:** `cd updater && python3 -m unittest test_update test_wire` — 38 passing (12-26).
 - **Verified live (12-23):** new `deploy.sh` ran on OMV; public site shows 9–4, 13 results, Oregon 8–4, siren total 65 (19 lost pulls restored from stashes). v15 checked in desktop Chrome only, **not confirmed on the Pixel**. No normal deploy with new commits has run on OMV yet (rehearsed on clones).
 - **Ops facts:** containers write `data/*.json` as root, so `deploy` can replace those files (it owns the directory) but not overwrite them in place. Leftover backups and stashes: see BACKLOG "Cleanup".
 - **Next session — pick from:**
@@ -29,14 +31,18 @@ Working name **DawgHaus**; public-name idea is *Purple Reign*.
 - **Full-degenerate snark**, relentless **Oregon shade** (the breakout feature — lean in).
 - Husky purple (`#4B2E83`) + gold (`#B7A57A`). Light + dark themes.
 - Forever Pac-12 Champions (2023, the last one ever) is a permanent bit.
+- Player and coach names are fair game for football things. Never injuries, tragedy, family or legal trouble.
 
 ## Stack & layout
 No build step. Vanilla HTML/CSS/JS PWA + two stock-image Docker containers.
-- `web/` — the PWA: `index.html`, `css/styles.css`, `js/{app,snark,trashtalk,fightsong,touchdown}.js`, `sw.js`, `manifest.webmanifest`, `icons/`, `audio/`.
+- `web/` — the PWA: `index.html`, `css/styles.css`, `js/{app,snark,trashtalk,ducks,wire,sharecard,fightsong,touchdown}.js`, `sw.js`, `manifest.webmanifest`, `icons/`, `audio/`.
 - `seed/schedule.json` — hand-written season schedule, in git. The updater copies it to `data/` when there is no live file,
   or when its `season` is newer (the old one is kept as `data/schedule-<season>.json`). Editing the seed mid-season does NOT change the live file.
 - `data/` — live state (schedule, oregon, weather, siren, watch, notify). **Not in git; it exists only on OMV.**
 - `updater/update.py` — stdlib-only; pulls ESPN (team **264**) for kickoff/TV/scores and Open-Meteo for home and neutral-site weather. No API keys. Runs on a loop (`UPDATE_INTERVAL`, default 1800 s; see ESPN gotchas for the live-game interval).
+- `updater/wire.py` — offseason headlines from Google News RSS + ESPN news into `data/wire.json` (UW portal/big news, Oregon bad news only).
+  Off while a season is in progress. Filters are word lists: tune them with `python3 wire.py` (dry run, prints the picks) and add the
+  headline to `test_wire.py`. Injury/death/legal stories are dropped on purpose. A dead feed keeps its old items; the card shows ⚠️ after 24h.
 - `api/server.py` — stdlib HTTP server, the ONLY stateful piece: shared siren tap counter at `/api/siren` (GET/POST, `data/siren.json`) and where-we-watching votes at `/api/watch` (GET `?game=`, POST `{game,voter,spot}`, `data/watch.json`, one vote per voter id per game). Light per-IP rate limit. Spot names are user text: render with textContent only. nginx proxies `/api/` → `api:8080` (lazy Docker-DNS resolve so nginx boots even if api is slow).
 - `docker-compose.yml` (web=nginx, api=python, updater=python), `nginx.conf`, `deploy.sh`, `BACKLOG.md`.
 
@@ -48,7 +54,7 @@ No build step. Vanilla HTML/CSS/JS PWA + two stock-image Docker containers.
 
 ## ⚠️ Caching — read before debugging "my change isn't live"
 These each cost real time once. In order of how often they bite:
-1. **Cloudflare 4h edge cache** (proxied; default Browser Cache TTL = `max-age=14400` overrides origin headers). On any change to a shell asset, **bump the `?v=N` query** in BOTH `web/index.html` and the `sw.js` SHELL list (currently `?v=15`). `index.html` is `DYNAMIC` (not edge-cached) so new refs are seen immediately. nginx also sends `Cache-Control: no-cache` on js/css/mp3/html/sw/manifest so CF revalidates.
+1. **Cloudflare 4h edge cache** (proxied; default Browser Cache TTL = `max-age=14400` overrides origin headers). On any change to a shell asset, **bump the `?v=N` query** in BOTH `web/index.html` and the `sw.js` SHELL list (currently `?v=16`). `index.html` is `DYNAMIC` (not edge-cached) so new refs are seen immediately. nginx also sends `Cache-Control: no-cache` on js/css/mp3/html/sw/manifest so CF revalidates.
 2. **Service worker:** bump `CACHE = "dawghaus-vN"` in `web/sw.js` on every shell change. Since v13 the page reloads itself when the new worker takes over, so one reopen should do; before that, Android PWAs needed a **Force stop** (long-press icon → ⓘ) to drop the old worker.
 3. **`nginx.conf` is a single-file bind mount:** `git pull` swaps the inode, so a plain reload serves OLD config — `deploy.sh` uses `--force-recreate` to fix. Verify: `docker exec dawghaus-web grep -n 'location ~' /etc/nginx/conf.d/default.conf`.
 4. **LAN DNS via AdGuard Home** (`192.168.1.200`): after CF DNS changes it can hold a stale/negative cache for the whole LAN. `docker restart adguardhome` clears it (brief blip). Cellular bypasses it.

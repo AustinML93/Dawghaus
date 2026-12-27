@@ -16,11 +16,14 @@ import json, os, shutil, sys, time, urllib.parse, urllib.request, urllib.error
 from datetime import datetime, timezone, date, timedelta
 from zoneinfo import ZoneInfo
 
+import wire
+
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 SCHEDULE = os.path.join(DATA_DIR, "schedule.json")
 SEED = os.environ.get("SEED_SCHEDULE", "/seed/schedule.json")  # hand-written, in git, read-only
 WEATHER = os.path.join(DATA_DIR, "weather.json")
 OREGON = os.path.join(DATA_DIR, "oregon.json")
+WIRE = os.path.join(DATA_DIR, "wire.json")  # offseason headlines, see wire.py
 TEAM_ID = 264  # Washington Huskies
 OREGON_TEAM_ID = 2483  # Oregon Ducks — tracked for shade purposes
 INTERVAL = int(os.environ.get("UPDATE_INTERVAL", "1800"))
@@ -566,6 +569,26 @@ def write_atomic(path, obj):
     os.replace(tmp, path)
 
 
+def in_season(sched):
+    """A game has been played and another is coming. (The page hides the wire then too.)"""
+    done = [g.get("status") in ("in", "post") for g in sched.get("games", []) if not g.get("bye")]
+    return any(done) and any(g.get("status") != "post" for g in sched["games"] if not g.get("bye"))
+
+
+def refresh_wire(sched):
+    if in_season(sched):
+        return
+    try:
+        with open(WIRE) as f:
+            previous = json.load(f)
+    except (OSError, ValueError):
+        previous = None
+    out = wire.build(previous, log=log)
+    if out:
+        write_atomic(WIRE, out)
+        log("wire written: " + ", ".join(f"{len(d['items'])} {side}" for side, d in out.items()))
+
+
 def run_once(with_weather=True):
     sched, changed = merge_schedule()
     write_atomic(SCHEDULE, sched)
@@ -582,6 +605,10 @@ def run_once(with_weather=True):
                     f"rank {oregon['rank']}, {len(oregon['losses'])} loss(es)")
         except Exception as e:  # never let Oregon tracking take down the updater
             log("oregon update failed (keeping last good data):", e)
+        try:
+            refresh_wire(sched)
+        except Exception as e:  # headlines must never take down the scores
+            log("wire update failed (keeping last good headlines):", e)
     return sched
 
 

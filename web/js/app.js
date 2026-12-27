@@ -15,7 +15,7 @@ async function loadData() {
     $("scheduleList").innerHTML = '<p class="muted">Couldn\'t load the schedule. The updater may still be warming up. Refresh in a bit.</p>';
     return;
   }
-  await Promise.all([loadWeather(), loadDucks()]);
+  await Promise.all([loadWeather(), loadDucks(), WIRE.load()]);
   render();
   tick();
   document.dispatchEvent(new CustomEvent("dawghaus:data"));
@@ -40,7 +40,7 @@ async function refreshData() {
       const fresh = await res.json();
       if (JSON.stringify(fresh) !== JSON.stringify(DATA)) {
         DATA = fresh;
-        await Promise.all([loadWeather(), loadDucks()]);
+        await Promise.all([loadWeather(), loadDucks(), WIRE.load()]);
         render();
         tick();
         document.dispatchEvent(new CustomEvent("dawghaus:data"));
@@ -164,6 +164,7 @@ function render() {
   renderSchedule();
   renderOregon();
   renderDuckWatch();
+  WIRE.render(!(inSeason() && nextHuskyGame()));
   renderHype();
   // share/install wired separately
 }

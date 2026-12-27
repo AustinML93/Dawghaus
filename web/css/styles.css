@@ -315,3 +315,25 @@ body.gameday .td-fab { transform: scale(1.25); transform-origin: bottom right; a
 .watch-lead { margin: 10px 0 0; font-size: .9rem; color: var(--gold-bright); font-weight: 700; text-align: center; }
 .watch-msg { margin: 6px 0 0; font-size: .8rem; color: var(--muted); text-align: center; }
 .watch-msg.bad { color: #ff7a7a; font-weight: 700; }
+
+/* Offseason wire */
+.wire { margin-top: 22px; background: rgba(255,255,255,.04); border: 1px solid rgba(183,165,122,.35); border-radius: 16px; padding: 16px; }
+.wire-head { font-size: .8rem; font-weight: 800; letter-spacing: 2px; color: var(--muted); }
+.wire-only { letter-spacing: 0; font-weight: 600; opacity: .85; }
+.wire-line { margin: 6px 0 0; font-size: .92rem; font-weight: 600; color: var(--gold-bright); line-height: 1.4; }
+.wire-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.wire-list li + li { border-top: 1px solid rgba(183,165,122,.18); }
+.wire-list a { display: block; padding: 11px 0; color: var(--ink); text-decoration: none; }
+.wire-list a:hover .wire-title, .wire-list a:focus-visible .wire-title { text-decoration: underline; }
+.wire-title { display: block; font-weight: 700; font-size: .98rem; line-height: 1.35; overflow-wrap: anywhere; }
+.wire-meta { display: block; margin-top: 3px; font-size: .78rem; color: var(--muted); }
+.wire-meta b { color: var(--gold-bright); font-weight: 800; }
+.wire-ducks { margin: 10px -16px 0; padding: 14px 16px 4px; background: rgba(21,71,51,.35); border-top: 1px solid rgba(254,225,35,.25); }
+.wire-ducks .wire-title { font-size: .9rem; }
+.wire-ducks .wire-line { color: #FEE123; }
+.wire-age { margin: 10px 0 0; font-size: .72rem; color: var(--muted); text-align: center; }
+.wire-age.stale { color: #ffb3b3; font-weight: 700; }
+[data-theme="light"] .wire { background: #ffffff; border-color: rgba(75,46,131,.14); }
+[data-theme="light"] .wire-ducks { background: #e9f3ee; border-top-color: rgba(21,71,51,.25); }
+[data-theme="light"] .wire-ducks .wire-line { color: #154733; }
+[data-theme="light"] .wire-age.stale { color: #b32020; }

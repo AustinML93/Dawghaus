@@ -17,15 +17,18 @@ features that live in the during-game or post-game moment. No logins, minimal st
      README features. Decide whether the siren "this season" total resets.
 2. **UX refresh** (Mike, 2026-12-26) — scope not set yet. Start by getting from Mike what bugs him and which
    phone moments matter most, then screenshot the current site (light + dark, phone size) and agree on a direction
-   before any code. Best done in the offseason, alongside or just before hype mode, since both rework the hero.
-3. **"Who's actually coming?"** — extend the Where We Watching card with In / Maybe / Couch
+   before any code. Known problem: in light theme the purple hero card's text and Duck Watch are nearly unreadable
+   (seen 2026-12-26). Best done in the offseason, alongside or just before hype mode, since both rework the hero.
+3. **Offseason calendar** — add signing day, spring game, NFL draft and fall camp to the wire card, with a mini-countdown
+   to the next one. Pairs with hype mode.
+4. **"Who's actually coming?"** — extend the Where We Watching card with In / Maybe / Couch
    and a meetup time, so five people get a headcount instead of an anonymous tally.
    Reuses `/api/watch` (one record per voter id per game).
-4. **Cope button** — loss-day emergency button: one tap, a cope line, maybe a sad trombone.
+5. **Cope button** — loss-day emergency button: one tap, a cope line, maybe a sad trombone.
    Trivial once the lines exist.
-5. **Crew quote bank** — seed the crew's actual lines into the trash-talk generator.
+6. **Crew quote bank** — seed the crew's actual lines into the trash-talk generator.
    *Blocked on Mike sending the lines.*
-6. **Postgame mood tint** — the 72h gloat/cope window already changes the headline and
+7. **Postgame mood tint** — the 72h gloat/cope window already changes the headline and
    share text; add a subtle win/loss body tint so the mood is visible at a glance
    (like the Oregon-week green and the gameday class).
 
