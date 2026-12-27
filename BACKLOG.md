@@ -6,19 +6,14 @@ Product direction (agreed 2026-09-04): a **gameday toy for the Huskies group cha
 features that live in the during-game or post-game moment. No logins, minimal state.
 
 ## Next up (ordered by leverage)
-1. **2027 hype mode** — back to the preseason look: two countdowns and the long hype ramp.
-   - Year trap fixed 2026-12-26: the updater ignores events from any season but the schedule's own, so a 2027
-     seed can ship before ESPN rolls over (every game logs "no ESPN match" until then; that is expected).
-   - Write the 2027 `seed/schedule.json` and set `season: 2027`; the updater archives 2026 by itself. Set
-     `oregon_last_win` to `2026-11-28`, or the counter falls back to 2023.
-   - Confirm dates with UW. fbschedules.com reports Apple Cup in Pullman Aug 28 and Portland State at home
-     Sept 11. ESPN had no 2027 games as of 2026-12-22.
-   - Copy: "The 2026 Slate" in `index.html`, `OPP` burns in `snark.js` (Oregon is "The finale. In Eugene."),
-     README features. Decide whether the siren "this season" total resets.
+1. **2027 dates, as they land** — hype mode itself is built (2026-12-26). Three non-conference dates are set; the nine Big Ten
+   games are seeded with no date and fill in from ESPN by themselves. When the Big Ten announces:
+   - Check ESPN picked them up (`docker logs dawghaus-updater`). If ESPN lags, edit the LIVE file on OMV; the seed won't re-apply.
+   - Add the bye week(s) to the live file by hand; ESPN doesn't list them.
+   - Recheck the Aug 26 opener (fbschedules.com, 2026-12-26: Utah vs Southern Utah, San Jose State vs Sacred Heart).
 2. **UX refresh** (Mike, 2026-12-26) — scope not set yet. Start by getting from Mike what bugs him and which
    phone moments matter most, then screenshot the current site (light + dark, phone size) and agree on a direction
-   before any code. Known problem: in light theme the purple hero card's text and Duck Watch are nearly unreadable
-   (seen 2026-12-26). Best done in the offseason, alongside or just before hype mode, since both rework the hero.
+   before any code. Known problem: in light theme Duck Watch is nearly unreadable (seen 2026-12-26; the hero is fixed). Best done in the offseason, alongside or just before hype mode, since both rework the hero.
 3. **Offseason calendar** — add signing day, spring game, NFL draft and fall camp to the wire card, with a mini-countdown
    to the next one. Pairs with hype mode.
 4. **"Who's actually coming?"** — extend the Where We Watching card with In / Maybe / Couch
@@ -46,6 +41,7 @@ features that live in the during-game or post-game moment. No logins, minimal st
   only if we add more sounds.
 
 ## Shipped (so nobody re-proposes it)
+- 2026-12-26: 2027 hype mode (two countdowns, undated games, self-resetting season siren count), Offseason Wire + Duck Wire.
 - 2026-12-23: live data out of git; `deploy.sh` no longer stashes; updater rebuilds a season from ESPN.
 - 2026-12-22: bowl-day fixes (Oregon win counter, Oregon record, neutral-site weather/share cards, bowl ending).
 - 2026-09-27: post-game gloat/cope lines hold still per page load (were rerolling every

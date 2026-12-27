@@ -1,6 +1,6 @@
 # DawgHaus 🐺💜
 
-A snarky, Husky-themed PWA that counts down the days until **college football** returns and until the **Washington Huskies'** first game — shows the full 2026 slate, a hype meter, gameday weather, and a permanent reminder that we are, and forever will be, the **last Pac-12 Champions**.
+A snarky, Husky-themed PWA that counts down the days until **college football** returns and until the **Washington Huskies'** first game — shows the full season slate, a hype meter, gameday weather, and a permanent reminder that we are, and forever will be, the **last Pac-12 Champions**.
 
 > Working name: **DawgHaus**. (If this ever goes public: *Purple Reign*.)
 
@@ -9,7 +9,7 @@ Built to self-host on an OMV server in Docker and expose via a Cloudflare tunnel
 ## Features
 
 - ⏳ Dual countdowns: first CFB game (Week 0) + first Husky game (the Apple Cup 🍎).
-- 🐺 Full 2026 schedule with per-game countdowns, TV, and auto W/L once games finish.
+- 🐺 Full season schedule (undated games included) with per-game countdowns, TV, and auto W/L once games finish.
 - 🏆 **Forever Pac-12 Champions** banner (2023 — the last one ever).
 - ☠️ "Days since we beat Oregon" counter (reset 2026-11-28: 33-27, in Eugene).
 - 🔥 Hype meter that fills as kickoff approaches.
@@ -84,9 +84,9 @@ ingress:
 The hand-written schedule is `seed/schedule.json`. The updater copies it to `data/schedule.json` (live, not in git) on
 first run, and again when `season` goes up, keeping the old season as `data/schedule-<season>.json`:
 
-- `oregon_last_win` — date of the last win over Oregon (seeded `2023-12-01`, the Pac-12 title game; a win in this season's results takes over).
+- `oregon_last_win` — date of the last win over Oregon (seeded `2026-11-28`, 33-27 in Eugene; a win in this season's results takes over).
 - `cfb_opener.date` — Week 0 kickoff used for the CFB countdown.
-- `games[]` — opponent, date, `home`, `tv`, `result`, and `rivalry` (`apple-cup` / `oregon`).
+- `games[]` — opponent, date (`null` if not announced yet), `home`, `tv`, `result`, and `rivalry` (`apple-cup` / `oregon`).
 
 The updater overwrites `kickoff`, `tv`, `result`, and `timeConfirmed` from ESPN; the rest is yours.
 

@@ -236,6 +236,8 @@ main { position: relative; z-index: 1; max-width: 720px; margin: 0 auto; padding
 [data-theme="light"] .brand-name { color: var(--purple); }
 [data-theme="light"] .ghost-btn { background: rgba(75,46,131,.05); border-color: rgba(75,46,131,.3); color: var(--purple); }
 [data-theme="light"] .ghost-btn:hover { background: rgba(75,46,131,.12); }
+/* The hero stays purple in light mode, so it keeps the dark theme's text colors. */
+[data-theme="light"] .cd-husky { --ink: #f4f1fb; --muted: #b9aede; --gold: #d8c794; }
 [data-theme="light"] .cd-cfb { background: linear-gradient(160deg, #ffffff, #f1ecfb); border-color: rgba(75,46,131,.12); }
 [data-theme="light"] .cd-cfb .cd-number { color: var(--purple); }
 [data-theme="light"] .hype,
@@ -337,3 +339,7 @@ body.gameday .td-fab { transform: scale(1.25); transform-origin: bottom right; a
 [data-theme="light"] .wire-ducks { background: #e9f3ee; border-top-color: rgba(21,71,51,.25); }
 [data-theme="light"] .wire-ducks .wire-line { color: #154733; }
 [data-theme="light"] .wire-age.stale { color: #b32020; }
+
+/* Games with an opponent but no date yet */
+.sched-tbd { margin: 10px 0 0; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.sched-card.is-undated { grid-template-columns: 56px 1fr; border-style: dashed; }

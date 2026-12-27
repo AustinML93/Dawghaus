@@ -52,10 +52,27 @@ const SNARK = (() => {
       "{n} days. The offseason is a cruel, godless void.",
       "{n} days. Go outside? In THIS economy of anticipation?",
     ]},
+    { max: 180, lines: [
+      "{n} days. Spring ball is a rumor. Cling to it.",
+      "{n} days. We're watching depth chart videos at double speed. We're fine.",
+      "{n} days. Baseball is on. That's how bad it is.",
+      "{n} days. Halfway through the desert. The mirage is purple.",
+      "{n} days. Oregon has announced a new uniform. Oregon has not announced a new ending.",
+      "{n} days. If anyone asks, we're 'cautiously optimistic.' We are not. We're insane.",
+      "{n} days. Mow the lawn. Think about third down.",
+    ]},
     { max: 99999, lines: [
       "{n} days. We're deep in the desert. Drink water, dream purple.",
       "{n} days. That's a lot. We do not negotiate with the calendar.",
       "{n} days until football. Until then we simply ache.",
+      "{n} days. We beat Oregon in Eugene. That has to last us. It will.",
+      "{n} days. Rewatch the Oregon game. It still ends the same way. Glorious.",
+      "{n} days. Too early for predictions. Anyway: undefeated.",
+      "{n} days. A normal person would find a hobby. Bark twice if you're normal.",
+      "{n} days. The good news: Oregon has to come to our house this time.",
+      "{n} days. Every day without football is a day Oregon also doesn't win. Silver linings.",
+      "{n} days. The Apple Cup is in August. AUGUST. Wear sunscreen, bring hate.",
+      "{n} days. Hibernate. Hydrate. Hate Oregon.",
     ]},
   ];
 
@@ -79,18 +96,23 @@ const SNARK = (() => {
 
   // Opponent-specific burns for schedule cards.
   const OPP = {
-    "washington state": "Apple Cup. Keep the Apple. Take the souls.",
+    "washington state": "Apple Cup. Pullman. In August. Keep the Apple. Take the souls.",
+    "fresno state": "Home opener. Be loud. Be early. Be a problem.",
+    "portland state": "They're from Oregon. That's reason enough.",
+    "maryland": "Turtles. Three time zones from home. Safe travels, slowly.",
+    "northwestern": "They'll have better SAT scores. We'll have the ball.",
+    "rutgers": "New Jersey. Bring cash for the tolls and leave with a win.",
     "utah state": "A gentle tune-up. Be polite. Then don't.",
     "eastern washington": "In-state cupcake. Eat responsibly.",
-    "minnesota": "Welcome back to the rivalry, Goldy. It's been since 1977. Still got it.",
-    "usc": "Road trip to L.A. Beat the traffic AND the Trojans.",
+    "minnesota": "Row the boat? We have an actual lake. Amateurs.",
+    "usc": "The Trojans leave the sunshine and come to the lake. Pack a poncho.",
     "iowa": "Iowa football: 13-10 the sport. Outscore the punter.",
     "purdue": "Boilermakers. Bring the train whistle home as a trophy.",
     "nebraska": "Huskers vs Huskies. Only one of us has a pulse lately.",
-    "penn state": "White Out? We brought our own purple. Spoil the party.",
-    "michigan state": "Sparty on the road. Send them back to East Lansing sad.",
+    "penn state": "Happy Valley. Let's fix the name.",
+    "michigan state": "Sparty visits Montlake. Send them back to East Lansing sad.",
     "indiana": "Indiana got good. Cute. Remind them where they ranked historically.",
-    "oregon": "OREGON. The finale. In Eugene. Ruin their season for sport. 🖕🦆",
+    "oregon": "OREGON. In OUR house. We won in theirs. Do the math. 🖕🦆",
   };
 
   function opponentBurn(name) {

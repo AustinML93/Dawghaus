@@ -236,6 +236,7 @@ function tick() {
       $("cfbSub").textContent = DATA.cfb_opener.label || "Week 0";
     } else {
       $("cfbDays").textContent = "🏈";
+      $("cfbUnit").textContent = "";
       $("cfbClock").textContent = "It's BACK";
       $("cfbSub").textContent = "College football is officially live.";
     }
@@ -292,7 +293,7 @@ function renderRecordCard() {
   const sc = SIREN.get();
   $("cfbSub").innerHTML = sub
     + (bowl ? `<span class="pact">🩸 BLOOD PACT ACTIVATED — vs ${bowl.opponent}</span>` : "")
-    + `<span class="pact" style="color:var(--gold)" id="sirenLine">${sc && sc.total ? `🚨 ${sc.total} siren pulls this season` : ""}</span>`;
+    + `<span class="pact" style="color:var(--gold)" id="sirenLine">${sc && sc.season ? `🚨 ${sc.season} siren pulls this season` : ""}</span>`;
 }
 
 function renderDuckWatch() {
@@ -331,6 +332,7 @@ function renderHype() {
     target = parse(opener.kickoff);
     start = new Date(target.getTime() - 250 * MS_DAY);
     caps = [
+      [10, "Faint pulse detected. The patient is purple."],
       [25, "Barely contained. We're vibrating."],
       [50, "Hype rising. Resistance is futile."],
       [75, "Dangerously hyped. Approach with snacks."],
@@ -386,6 +388,7 @@ const MONTHS = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV
 let schedExpanded = false;
 function renderSchedule() {
   const list = $("scheduleList");
+  $("slateTitle").textContent = `📅 The ${DATA.season} Slate`;
   const games = DATA.games || [];
   const next = nextHuskyGame();
   list.innerHTML = "";
@@ -405,7 +408,28 @@ function renderSchedule() {
   const folded = new Set(foldable.length >= 2 && !schedExpanded ? foldable : []);
   const foldedByes = folded.size ? new Set(games.filter((g, i) => g.bye && games.slice(i + 1).some(x => folded.has(x)))) : new Set();
 
+  let undated = false;
   games.forEach(g => {
+    // Known opponent, no date yet. The updater keeps these at the end.
+    if (!g.date) {
+      if (!undated) {
+        undated = true;
+        const h = document.createElement("p");
+        h.className = "sched-tbd";
+        h.textContent = "Dates TBD. The Big Ten will tell us when it feels like it.";
+        list.appendChild(h);
+      }
+      const c = document.createElement("div");
+      c.className = "sched-card is-undated" + (g.rivalry === "oregon" ? " is-rival" : "");
+      c.innerHTML = `
+        <div class="sched-date"><span class="mo">TBD</span></div>
+        <div class="sched-main">
+          <div class="opp"><span class="ha ${g.home ? "home" : "away"}">${vsAt(g)}</span> ${g.rivalry === "oregon" ? "🦆 " : ""}${g.opponent}</div>
+          <div class="meta">${SNARK.opponentBurn(g.opponent)}</div>
+        </div>`;
+      list.appendChild(c);
+      return;
+    }
     if (folded.has(g) || foldedByes.has(g)) return;
     if (g.bye) {
       const b = document.createElement("div");
@@ -498,10 +522,10 @@ const SIREN = (() => {
     const el = $("tdCount");
     if (!counts || !counts.today) { el.hidden = true; return; }
     el.textContent = counts.today > 999 ? "999+" : counts.today;
-    el.title = `${counts.today} siren pulls today · ${counts.total} all season`;
+    el.title = `${counts.today} siren pulls today · ${counts.season} this season`;
     el.hidden = false;
     if (bump) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
-    const rc = $("sirenLine"); if (rc) rc.textContent = `🚨 ${counts.total} siren pulls this season`;
+    const rc = $("sirenLine"); if (rc) rc.textContent = `🚨 ${counts.season} siren pulls this season`;
   }
   async function poll() {
     try {
@@ -514,7 +538,7 @@ const SIREN = (() => {
     timer = setTimeout(poll, hot ? 20000 : 300000);
   }
   async function tap() {
-    if (counts) { counts.today++; counts.total++; paint(true); }  // optimistic
+    if (counts) { counts.today++; counts.season++; counts.total++; paint(true); }  // optimistic
     try {
       const r = await fetch("/api/siren", { method: "POST" });
       if (r.ok || r.status === 429) { counts = await r.json(); paint(false); }
@@ -571,7 +595,8 @@ const WATCH = (() => {
     clearTimeout(msgTimer); if (text) msgTimer = setTimeout(() => { el.hidden = true; }, bad ? 6000 : 2500);
   }
   async function refresh() {
-    const hg = DATA && nextHuskyGame();
+    let hg = DATA && nextHuskyGame();
+    if (hg && daysUntil(parse(hg.kickoff)) > 14) { hg = null; votes = {}; }  // nobody picks a bar eight months out
     game = hg ? (hg.id || hg.espnId || hg.date) : null;
     if (game) { try { mine = localStorage.getItem(myKey()); } catch (_) {} }
     if (game) {

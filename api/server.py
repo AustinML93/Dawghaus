@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DawgHaus API — the only stateful thing in the app. Stdlib only.
 
-  GET  /siren              -> {"today": n, "total": n, "date": "YYYY-MM-DD", "days": {...last 14}}
+  GET  /siren              -> {"today": n, "season": n, "total": n, "date": "YYYY-MM-DD", "days": {...last 14}}
   POST /siren              -> increments today's count, returns the same shape
   GET  /watch?game=<id>    -> {"game": id, "votes": {"spot": n}, "voters": n}
   POST /watch  {game, spot, voter}  -> records/changes one voter's spot for that game
@@ -81,10 +81,18 @@ def watch_snapshot(game):
     return {"game": game, "votes": votes, "voters": sum(votes.values())}
 
 
+def season_start(d):
+    """Seasons turn over on July 1, so "this season" resets by itself. Nothing is deleted."""
+    year = int(d[:4])
+    return f"{year if d[5:7] >= '07' else year - 1}-07-01"
+
+
 def snapshot():
     d = today()
+    start = season_start(d)
+    season = sum(n for day, n in state["days"].items() if day >= start)
     days = dict(sorted(state["days"].items())[-14:])
-    return {"date": d, "today": state["days"].get(d, 0), "total": state.get("total", 0), "days": days}
+    return {"date": d, "today": state["days"].get(d, 0), "season": season, "total": state.get("total", 0), "days": days}
 
 
 class H(BaseHTTPRequestHandler):

@@ -77,6 +77,18 @@ class OregonTest(unittest.TestCase):
             self.assertIsNone(update.fetch_oregon())
 
 
+class OregonRolloverTest(unittest.TestCase):
+    def test_last_loss_stays_until_they_play_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "oregon.json")
+            fresh, played = {"record": {"w": 0, "l": 0}}, {"record": {"w": 1, "l": 0}}
+            self.assertEqual(update.oregon_to_show(fresh, p), fresh)
+            old = {"record": {"w": 8, "l": 4}}
+            with open(p, "w") as f: json.dump(old, f)
+            self.assertEqual(update.oregon_to_show(fresh, p), old)
+            self.assertEqual(update.oregon_to_show(played, p), played)
+
+
 class SeedTest(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
@@ -151,6 +163,24 @@ class SeasonGuardTest(unittest.TestCase):
              self.event(2027, "4", "2027-09-11T20:00Z", (*self.US, None), ("2502", "Portland State", None), done=False)])
         self.assertEqual(out["games"], [wsu])
         self.assertEqual(out["rank"], 22)
+
+    def test_big_ten_dates_slot_into_an_undated_slate(self):
+        g = lambda i, opp, date=None: {"id": i, "opponent": opp, "date": date, "kickoff": date and date + "T12:30:00-07:00", "status": "pre"}
+        out = self.merge({"season": 2027, "games": [g("wsu", "Washington State", "2027-08-28"), g("prst", "Portland State", "2027-09-11"),
+                                                   g("ore", "Oregon"), g("usc", "USC")]},
+            [self.event(2027, "7", "2027-09-04T19:30Z", (*self.US, None), ("30", "USC", None), done=False),
+             self.event(2027, "8", "2027-10-02T19:30Z", (*self.US, None), ("99", "Purdue", None), done=False)])
+        self.assertEqual([(x["id"], x["date"]) for x in out["games"]],
+            [("wsu", "2027-08-28"), ("usc", "2027-09-04"), ("prst", "2027-09-11"), ("added-purdue", "2027-10-02"), ("ore", None)])
+        self.assertFalse(out["games"][3]["postseason"])  # a late slate change is not a bowl
+        self.assertFalse(update.game_is_hot(out)); self.assertEqual(update.fetch_weather(out)["games"], {})
+
+    def test_real_seed_survives_a_season_espn_has_not_published(self):
+        with open(os.path.join(os.path.dirname(__file__), "..", "seed", "schedule.json")) as f: seed = json.load(f)
+        out = self.merge(seed, [])
+        self.assertEqual(out["games"], seed["games"])
+        self.assertEqual(len(out["games"]), 12)
+        self.assertEqual(sum(x["home"] for x in out["games"]), 7)
 
     def test_january_game_belongs_to_the_season_before(self):
         out = self.merge({"season": 2026, "games": []}, [],

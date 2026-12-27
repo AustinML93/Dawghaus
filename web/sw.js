@@ -1,17 +1,17 @@
 /* DawgHaus service worker — offline-first shell, fresh data. */
-const CACHE = "dawghaus-v16";
+const CACHE = "dawghaus-v17";
 const SHELL = [
   "/",
   "/index.html",
-  "/css/styles.css?v=16",
-  "/js/app.js?v=16",
-  "/js/snark.js?v=16",
-  "/js/trashtalk.js?v=16",
-  "/js/ducks.js?v=16",
-  "/js/wire.js?v=16",
-  "/js/sharecard.js?v=16",
-  "/js/fightsong.js?v=16",
-  "/js/touchdown.js?v=16",
+  "/css/styles.css?v=17",
+  "/js/app.js?v=17",
+  "/js/snark.js?v=17",
+  "/js/trashtalk.js?v=17",
+  "/js/ducks.js?v=17",
+  "/js/wire.js?v=17",
+  "/js/sharecard.js?v=17",
+  "/js/fightsong.js?v=17",
+  "/js/touchdown.js?v=17",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

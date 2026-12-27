@@ -234,14 +234,14 @@ def parse_event(ev, team_id=TEAM_ID):
     return out
 
 
-def fetch_events(url, team_id):
-    """All of a team's games this season, parsed. The bare endpoint serves only the
+def fetch_events(url, team_id, season=None):
+    """All of a team's games in a season (ESPN's current one by default), parsed. The bare endpoint serves only the
     CURRENT season type: once bowls are set it drops the regular season (Dec 2026:
     Oregon turned "0-0, undefeated"). So ask for both halves, and let either
     failing fail the sync, rather than pass off half a season as fresh."""
     out = []
     for season_type, post in ((2, False), (3, True)):
-        for raw in fetch_json(f"{url}?seasontype={season_type}").get("events") or []:
+        for raw in fetch_json(f"{url}?seasontype={season_type}" + (f"&season={season}" if season else "")).get("events") or []:
             ev = parse_event(raw, team_id)
             if ev:
                 ev["postseason"] = post
@@ -270,7 +270,7 @@ def ensure_schedule(seed=SEED, live=SCHEDULE):
 def merge_schedule():
     sched = json.load(open(SCHEDULE))
     try:
-        events = fetch_events(ESPN, TEAM_ID)
+        events = fetch_events(ESPN, TEAM_ID, sched.get("season"))
     except (urllib.error.URLError, TimeoutError, ValueError) as e:
         log("ESPN fetch failed (keeping last good data):", e)
         sched["sync_error"] = f"{datetime.now(timezone.utc).isoformat(timespec='seconds')}: {e}"
@@ -313,7 +313,8 @@ def merge_schedule():
             continue
         ev = find_event(g)
         if not ev:
-            log(f"  {g['id']}: no ESPN match for {g['opponent']!r}")
+            if events:  # ESPN has nothing at all until it publishes the season
+                log(f"  {g['id']}: no ESPN match for {g['opponent']!r}")
             continue
         setf(g, "espnId", ev["espnId"])
         setf(g, "tv", ev["tv"])
@@ -341,8 +342,9 @@ def merge_schedule():
     for ev in events:
         if ev["espnId"] in known_ids:
             continue
-        gid = "bowl-" + (slugify(ev["opponent"]) or ev["espnId"] or "postseason")
-        log(f"  postseason game added: {gid} vs {ev['opponent_name']}")
+        # Usually the bowl; a regular-season one means the slate changed after we seeded it.
+        gid = ("bowl-" if ev["postseason"] else "added-") + (slugify(ev["opponent"]) or ev["espnId"] or "game")
+        log(f"  game added: {gid} vs {ev['opponent_name']}")
         sched["games"].append({
             "id": gid,
             "opponent": ev["opponent"],
@@ -357,13 +359,19 @@ def merge_schedule():
             "timeConfirmed": ev["timeConfirmed"],
             "status": ev["status"],
             "espnId": ev["espnId"],
-            "postseason": True,
+            "postseason": ev["postseason"],
             "bowl": ev["bowl"],
             "city": ev["city"],
             "zip": ev["zip"],
         })
         known_ids.add(ev["espnId"])
         changed = True
+
+    # Next season is seeded before the Big Ten sets dates: undated games sit at the end
+    # and slot into place as ESPN dates them.
+    ordered = sorted(sched["games"], key=lambda g: g.get("date") or "9999")
+    if ordered != sched["games"]:
+        sched["games"] = ordered; changed = True
 
     # AP/curated rank and W-L record, surfaced at the top level for the UI.
     # No events for our season means no news, not "unranked".
@@ -418,7 +426,7 @@ def fetch_weather(sched):
             continue
         try:
             gd = date.fromisoformat(g["date"])
-        except (ValueError, KeyError):
+        except (ValueError, KeyError, TypeError):  # no date yet
             continue
         if today <= gd <= today + timedelta(days=7):
             targets.append((g, gd))
@@ -570,6 +578,19 @@ def write_atomic(path, obj):
     os.replace(tmp, path)
 
 
+def oregon_to_show(new, path):
+    """Once ESPN rolls over, Oregon is 0-0 for months. Keep last season (and its last
+    loss) on the card until they finish a game."""
+    if sum(new["record"].values()):
+        return new
+    try:
+        with open(path) as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        return new
+    return old if sum((old.get("record") or {}).values()) else new
+
+
 def in_season(sched):
     """A game has been played and another is coming. (The page hides the wire then too.)"""
     done = [g.get("status") in ("in", "post") for g in sched.get("games", []) if not g.get("bye")]
@@ -603,6 +624,7 @@ def run_once(with_weather=True):
         try:
             oregon = fetch_oregon()
             if oregon:
+                oregon = oregon_to_show(oregon, OREGON)
                 write_atomic(OREGON, oregon)
                 log(f"oregon written: {oregon['record']['w']}-{oregon['record']['l']}, "
                     f"rank {oregon['rank']}, {len(oregon['losses'])} loss(es)")

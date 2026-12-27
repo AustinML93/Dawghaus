@@ -4,24 +4,24 @@
 ## Current handoff
 _Rewritten in place at every close-out; history lives in git._
 
-- **Last updated:** 2026-12-23 (day after the Independence Bowl win, 41–23 over Arizona State; season over at 9–4)
-- **Landed (pushed + deployed; OMV runs the code at `786387d`):**
-  - `0ac349f` — bowl-day fixes: "days since we beat Oregon" now comes from results, Oregon's real record (both season halves), neutral-site weather and share cards, and the final result holds the hero for 72h with bowl gloat/cope lines. Shell `?v=15`.
-  - `786387d` — **live data is out of git.** `deploy.sh` used to stash `data/` on every run, which wiped siren counts and votes. Schedule seed moved to `seed/`; an empty `data/` rebuilds all results from ESPN (not sirens or votes).
-- **Deployed 12-26 (`8f2efac`):** the updater ignores ESPN events from other seasons (guards both a new seed and a finished season).
-  First normal run of the new `deploy.sh`; siren and vote files came through byte-identical.
-- **Shipped 12-26:** the Offseason Wire + Duck Wire card (`updater/wire.py`, `web/js/wire.js`). Shell `?v=16`.
-- **Tests:** `cd updater && python3 -m unittest test_update test_wire` — 40 passing (12-26).
-- **Verified live (12-23):** new `deploy.sh` ran on OMV; public site shows 9–4, 13 results, Oregon 8–4, siren total 65 (19 lost pulls restored from stashes). v15 checked in desktop Chrome only, **not confirmed on the Pixel**. No normal deploy with new commits has run on OMV yet (rehearsed on clones).
+- **Last updated:** 2026-12-26 (offseason; 2026 finished 9–4 with the Independence Bowl win)
+- **Landed 12-26, all deployed unless noted:**
+  - `8f2efac` — the updater ignores ESPN events from other seasons.
+  - `5453327`, `00dae49` — Offseason Wire + Duck Wire (`updater/wire.py`, `web/js/wire.js`); feeds read one at a time after Google 429'd a burst.
+  - 2027 hype mode, shell `?v=17` (check `git log` on OMV for whether it is deployed). The seed is 2027, so the first updater start
+    archives 2026 to `data/schedule-2026.json`.
+- **Tests:** `cd updater && python3 -m unittest test_update test_wire` — 43 passing; `cd api && python3 -m unittest test_server` — 2 passing (12-26).
+- **Verified live (12-26):** `deploy.sh` ran normally three times with siren and vote files byte-identical; every wire feed answered.
+  Nothing since v15 has been **confirmed on the Pixel**.
 - **Ops facts:** containers write `data/*.json` as root, so `deploy` can replace those files (it owns the directory) but not overwrite them in place. Leftover backups and stashes: see BACKLOG "Cleanup".
 - **Next session — pick from:**
-  1. **2027 hype mode** (Mike: next week or in the new year). Steps are in BACKLOG "Next up" #1.
+  1. Watch for the Big Ten's 2027 dates (BACKLOG #1).
   2. UX refresh: needs scope from Mike first (BACKLOG #2).
   3. "Who's actually coming?" for the 2027 season.
   - Held: score predictions (Mike, 2026-09-12). Waiting on Mike's lines: cope button, crew quotes.
 
 A snarky, Husky-themed PWA: countdowns to the first college football game and the first
-UW Husky game, the full 2026 schedule (live-updating), a hype meter, gameday weather, a
+UW Husky game, the full season schedule (live-updating), a hype meter, gameday weather, a
 trash-talk generator, fight-song + touchdown-siren buttons, and a permanent "Forever
 Pac-12 Champions" banner. Self-hosted on OMV, behind a Cloudflare tunnel.
 
@@ -54,7 +54,7 @@ No build step. Vanilla HTML/CSS/JS PWA + two stock-image Docker containers.
 
 ## ⚠️ Caching — read before debugging "my change isn't live"
 These each cost real time once. In order of how often they bite:
-1. **Cloudflare 4h edge cache** (proxied; default Browser Cache TTL = `max-age=14400` overrides origin headers). On any change to a shell asset, **bump the `?v=N` query** in BOTH `web/index.html` and the `sw.js` SHELL list (currently `?v=16`). `index.html` is `DYNAMIC` (not edge-cached) so new refs are seen immediately. nginx also sends `Cache-Control: no-cache` on js/css/mp3/html/sw/manifest so CF revalidates.
+1. **Cloudflare 4h edge cache** (proxied; default Browser Cache TTL = `max-age=14400` overrides origin headers). On any change to a shell asset, **bump the `?v=N` query** in BOTH `web/index.html` and the `sw.js` SHELL list (currently `?v=17`). `index.html` is `DYNAMIC` (not edge-cached) so new refs are seen immediately. nginx also sends `Cache-Control: no-cache` on js/css/mp3/html/sw/manifest so CF revalidates.
 2. **Service worker:** bump `CACHE = "dawghaus-vN"` in `web/sw.js` on every shell change. Since v13 the page reloads itself when the new worker takes over, so one reopen should do; before that, Android PWAs needed a **Force stop** (long-press icon → ⓘ) to drop the old worker.
 3. **`nginx.conf` is a single-file bind mount:** `git pull` swaps the inode, so a plain reload serves OLD config — `deploy.sh` uses `--force-recreate` to fix. Verify: `docker exec dawghaus-web grep -n 'location ~' /etc/nginx/conf.d/default.conf`.
 4. **LAN DNS via AdGuard Home** (`192.168.1.200`): after CF DNS changes it can hold a stale/negative cache for the whole LAN. `docker restart adguardhome` clears it (brief blip). Cellular bypasses it.
@@ -70,8 +70,10 @@ These each cost real time once. In order of how often they bite:
   are Friday nights).
 - **The bare schedule endpoint serves only the current season type.** Once bowls are set it returns just the bowl
   (this turned Oregon "0-0, undefeated" in Dec 2026). `fetch_events` asks for `?seasontype=2` and `=3`; never go back to the bare URL.
+- Games can have no date (`date: null`): the Big Ten announces opponents long before dates. They sort last, and ESPN fills them in.
+- "This season" siren pulls count from July 1 (`api/server.py`); nothing is ever reset in `siren.json`.
 - ESPN marks one team "home" at neutral sites too; check `neutral` before assuming Seattle.
-- Sanity check: `docker logs dawghaus-updater` should show `ESPN returned 12 events` (13 with a bowl), and the
+- Sanity check: `docker logs dawghaus-updater` should show `ESPN returned 12 events` (13 with a bowl; 0 until ESPN publishes 2027, which is not an error), and the
   footer's "last synced" should be recent. The UI shows a ⚠️ if `sync_error` is set or data is >24h old.
 - The updater polls every `UPDATE_INTERVAL` (30 min) and drops to `LIVE_INTERVAL` (2 min)
   from 1h before kickoff until final; the page re-fetches every 60s in that window.
